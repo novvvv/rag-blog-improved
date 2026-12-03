@@ -18,16 +18,16 @@ $heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['catego
   <p class="intro">글 <?= count($items) ?>개<br><a href="/">처음으로</a></p>
 <?php else: ?>
   <p class="intro">
-    A<br>
-    developer's<br>
-    notebook, <em>doil</em>의<br>
+    Backend<br>
+    engineer,<br>
+    <em>최도일</em>의<br>
     공부와 만든 것들의 기록.
   </p>
 
   <div class="prose about">
     <div class="about-left">
-      <p><em>웹 개발, 알고리즘, 보안</em>을 공부하며 배운 것과 만든 것을 기록합니다. 면접 대비로 정리한 CS 개념, 스터디에서 발표한 내용, 대회와 프로젝트에서 부딪힌 문제를 글로 남깁니다.</p>
-      <p>이 블로그는 실험장이기도 합니다. 글을 읽고 답하는 <em>RAG 챗봇</em>과 그 챗봇을 지키는 프롬프트 인젝션 탐지 필터, 놓친 질문을 다시 학습시키는 MLOps 파이프라인을 직접 만들어 붙였습니다. 코드는 <a href="https://github.com/novvvv" target="_blank" rel="noopener">GitHub</a>에 있습니다.</p>
+      <p>책임감을 코드로 증명하는 백엔드 엔지니어 최도일입니다. 공주대학교 컴퓨터공학부에서 공부하며 <em>Spring Boot와 FastAPI</em>로 서버를 만들고, RAG 챗봇과 그 평가 파이프라인을 다룹니다. 보안 동아리 Nimda Security 회장 시절 동아리 사이트의 데이터가 사라지는 일을 겪은 뒤로, 데이터를 지키는 일을 기능보다 먼저 생각합니다.</p>
+      <p>2021년부터 기술 블로그 <a href="https://novlog.tistory.com/" target="_blank" rel="noopener">nov.Zip</a>에 380여 편의 글을 써 왔고, 그 글을 근거로 답하는 RAG 챗봇을 만들어 KCC 2026 논문으로 이어 갔습니다. 이 블로그는 그다음 실험장입니다. 챗봇 앞에 <em>프롬프트 인젝션 탐지 필터</em>를 두고, 놓친 질문을 다시 학습시키는 MLOps 파이프라인을 붙였습니다. 코드는 <a href="https://github.com/novvvv" target="_blank" rel="noopener">GitHub</a>에 있습니다.</p>
     </div>
     <div class="about-awards about-papers">
       <h2>Papers</h2>
