@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="ko" data-design="minimal" data-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>님다</title>
+    <link rel="icon" href="data:,">
+    <!-- 영문 큰 제목 Cormorant Garamond, 한글 Noto Serif KR — 모두 SIL OFL -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Noto+Serif+KR:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/minimal.css">
+    <link rel="stylesheet" href="/settings.css">
+  </head>
+  <body>
+    <header class="site">
+<nav class="menu" aria-label="메뉴">
+  <a href="/" aria-current="page">글</a>
+      <button id="theme" type="button">다크</button>
+  <button id="open-settings" type="button" aria-haspopup="dialog">설정</button>
+</nav>
+    </header>
+
+    <main class="page">
+<h1 class="title">스터디</h1>
+
+  <p class="intro">글 1개<br><a href="/">처음으로</a></p>
+
+<nav class="filter" aria-label="카테고리">
+  <a href="/">전체</a>
+      <a href="/category/study" aria-current="page">스터디</a>
+  </nav>
+
+<div class="columns list">
+      <section class="month">
+      <h2>2026년 12월</h2>
+      <ol>
+                  <li><a href="/posts/30">CS 면접대비 Log1001. RAG</a> <span>스터디</span></li>
+              </ol>
+    </section>
+  </div>
+
+    </main>
+
+    <footer class="site-footer">© 2026 Nimda</footer>
+
+<dialog id="settings" class="settings" aria-labelledby="settings-title">
+  <form method="post" action="/settings" class="settings-form">
+    <input type="hidden" name="back" value="/">
+    <div class="settings-head">
+      <h2 id="settings-title">설정</h2>
+      <button type="button" class="settings-close" data-close aria-label="닫기">×</button>
+    </div>
+    <div class="settings-body">
+              
+              <fieldset class="choice">
+          <legend>테마</legend>
+          <div class="options">
+                          <label class="option">
+                <input type="radio" name="theme" value="light" checked>
+                <span class="preview preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="option-name">라이트</span>
+                <span class="option-note">밝은 바탕</span>
+              </label>
+                          <label class="option">
+                <input type="radio" name="theme" value="dark">
+                <span class="preview preview-dark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="option-name">다크</span>
+                <span class="option-note">어두운 바탕</span>
+              </label>
+                      </div>
+        </fieldset>
+          </div>
+    <div class="settings-foot">
+      <button type="button" class="btn" data-close>닫기</button>
+      
+    </div>
+  </form>
+</dialog>
+    <script src="/theme.js"></script>
+  </body>
+</html>

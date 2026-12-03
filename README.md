@@ -77,6 +77,19 @@ detector/.venv/bin/python -m unittest discover -s mlops -t .
 blog/tests/api_test.sh
 ```
 
+## 배포 (Vercel)
+
+`site/` 의 정적 블로그가 배포됩니다: https://nimda-demo.vercel.app
+GitHub `main` 에 push하면 Vercel이 자동으로 배포합니다 (저장소 맨 위 `vercel.json` 이 `site/` 를 그대로 내보냄).
+정적 사이트라 LLM 챗봇, 탐지 필터, 대시보드, 글쓰기는 들어가지 않습니다.
+
+글을 고쳤으면 블로그 DB에서 정적 페이지를 다시 만들고 push합니다.
+
+```bash
+tools/build_site.sh                    # 공개할 글: 30번 (KEEP_POSTS="30 31" 처럼 바꿀 수 있음)
+git add site && git commit -m "블로그 갱신" && git push
+```
+
 ## 데이터
 
 | 파일 | 내용 |

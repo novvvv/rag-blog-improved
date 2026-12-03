@@ -1,0 +1,67 @@
+/* 설정 창의 미리보기 그림 (src/views/settings.php). 두 디자인이 함께 쓰므로 색은 디자인과 상관없이 고정한다.
+   창 자체의 모양(테두리, 글꼴, 선택 표시)은 retro.css / minimal.css / record.css 가 각자 정한다 */
+.preview {
+  position: relative;
+  display: block;
+  aspect-ratio: 16 / 10;
+  overflow: hidden;
+}
+.preview i { position: absolute; display: block; }
+
+/* 레트로: 점무늬 바탕 위의 픽셀 창 */
+.preview-retro { background: #cfc6ad radial-gradient(#bcb296 1px, transparent 1.5px) 0 0 / 5px 5px; }
+.preview-retro i:nth-child(1) {
+  inset: 16% 22% 18% 12%;
+  background:
+    repeating-linear-gradient(#22201c 0 1px, transparent 1px 3px) 4px 3px / calc(100% - 8px) 7px no-repeat,
+    linear-gradient(#22201c, #22201c) 0 12px / 100% 2px no-repeat,
+    #f6f1e4;
+  border: 2px solid #22201c;
+  box-shadow: 3px 3px 0 #22201c;
+}
+.preview-retro i:nth-child(2) { left: 20%; right: 32%; top: 44%; height: 26%; background: repeating-linear-gradient(#857d69 0 2px, transparent 2px 6px); }
+.preview-retro i:nth-child(3) { right: 8%; bottom: 10%; width: 22%; height: 30%; background: #10140f; border: 2px solid #22201c; box-shadow: 2px 2px 0 #22201c; }
+
+/* 미니멀: 종이색 바탕, 가운데 큰 제목, 작은 가운데 글, 작은 사진, 두 단 글 */
+.preview-minimal { background: #e7e7dd; }
+.preview-minimal i:nth-child(1) {
+  left: 30%; right: 30%; top: 12%; height: 26%;
+  background:
+    linear-gradient(#1d1d1b, #1d1d1b) 50% 0 / 100% 8px no-repeat,
+    repeating-linear-gradient(#a9a49b 0 1px, transparent 1px 5px) 50% 100% / 56% 45% no-repeat;
+}
+.preview-minimal i:nth-child(2) {
+  left: 24%; right: 24%; top: 44%; height: 26%;
+  background:
+    repeating-linear-gradient(#a9a49b 0 1px, transparent 1px 4px) 0 0 / 46% 100% no-repeat,
+    repeating-linear-gradient(#a9a49b 0 1px, transparent 1px 4px) 100% 0 / 46% 100% no-repeat;
+}
+.preview-minimal i:nth-child(3) { left: 45%; width: 10%; top: 74%; height: 18%; background: linear-gradient(160deg, #9c8a6c, #3c3328); }
+
+/* 레코드: 회색 바탕 위 종이 카드, 왼쪽에 잘린 레코드판, 오른쪽에 큰 제목과 트랙리스트 */
+.preview-record { background: #dcd9d1; }
+.preview-record i:nth-child(1) { inset: 12% 8%; background: #f8f6f1; }
+.preview-record i:nth-child(2) {
+  left: -6%; top: 22%; height: 58%; aspect-ratio: 1;
+  background: radial-gradient(circle closest-side, #f3efe6 0 30%, #141414 31% 97%, transparent 100%);
+  border-radius: 50%;
+  box-shadow: 0 0 0 4px #f8f6f1, 0 0 0 5px #c8402f;
+}
+.preview-record i:nth-child(3) {
+  left: 48%; top: 24%; width: 38%; height: 56%;
+  background:
+    linear-gradient(#141414, #141414) 0 0 / 92% 22% no-repeat,
+    linear-gradient(#c8402f, #c8402f) 0 36% / 22% 2px no-repeat,
+    repeating-linear-gradient(#cfcac0 0 2px, transparent 2px 9px) 0 100% / 100% 54% no-repeat;
+}
+
+/* 테마: 밝은 바탕 / 어두운 바탕 */
+.preview-light { background: #f7f5f0; }
+.preview-dark { background: #17181c; }
+.preview-light i:nth-child(1), .preview-dark i:nth-child(1) { left: 16%; top: 22%; width: 48%; height: 6px; background: currentColor; }
+.preview-light i:nth-child(1) { color: #22201c; }
+.preview-dark i:nth-child(1) { color: #ece6d6; }
+.preview-light i:nth-child(2), .preview-dark i:nth-child(2) { left: 16%; right: 16%; top: 40%; height: 38%; }
+.preview-light i:nth-child(2) { background: repeating-linear-gradient(#c9c4b8 0 2px, transparent 2px 7px); }
+.preview-dark i:nth-child(2) { background: repeating-linear-gradient(#4a4c55 0 2px, transparent 2px 7px); }
+.preview-light i:nth-child(3), .preview-dark i:nth-child(3) { display: none; }

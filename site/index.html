@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="ko" data-design="minimal" data-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>님다</title>
+    <link rel="icon" href="data:,">
+    <!-- 영문 큰 제목 Cormorant Garamond, 한글 Noto Serif KR — 모두 SIL OFL -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Noto+Serif+KR:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/minimal.css">
+    <link rel="stylesheet" href="/settings.css">
+  </head>
+  <body>
+    <header class="site">
+    </header>
+
+    <main class="page">
+<h1 class="title">NIMDA</h1>
+<nav class="menu" aria-label="메뉴">
+  <a href="/" aria-current="page">글</a>
+      <button id="theme" type="button">다크</button>
+  <button id="open-settings" type="button" aria-haspopup="dialog">설정</button>
+</nav>
+
+  <p class="intro">
+    A<br>
+    student-run<br>
+    교내 개발 동아리, <em>님다</em>의<br>
+    공지와 스터디 기록.
+  </p>
+
+  <div class="prose about">
+    <div class="about-left">
+      <p>NIMDA는 2019년에 만들어진 교내 개발 동아리입니다. <em>웹 개발, 알고리즘, 보안</em> 세 분야를 함께 공부하며, 정기 모임은 매주 수요일 저녁 7시 공학관 302호에서 열립니다. 지금 회원은 약 40명입니다.</p>
+      <p>스터디마다 한 사람이 발표를 맡고, 학기마다 해커톤을 엽니다. 선배 한 명과 신입 두세 명이 짝을 이루는 <em>멘토링</em>이 있고, 활동은 마일리지로 쌓입니다. 이 블로그에는 그 공지와 기록을 모으고, 글을 읽고 답하는 챗봇과 그 챗봇을 지키는 보안 필터를 직접 만들어 함께 운영합니다.</p>
+    </div>
+    <div class="about-awards about-papers">
+      <h2>Papers</h2>
+      <ol>
+                  <li><span>KCC 2026</span> Optimizing the Performance of Korean Technology Blog RAG through Hierarchical Chunking and Hybrid Search Considering HTML Structure</li>
+                  <li><span>DCS 2026</span> AtCoder-based Corporate Algorithm Contest Characteristics Change Analysis</li>
+                  <li><span>KIPS 2024</span> Development and Application of an AI-based Hearing Assistance Application</li>
+              </ol>
+    </div>
+    <div class="about-awards">
+      <h2>Awards</h2>
+      <ol>
+                  <li><span>2026</span> DigiMan Hackathon 2026 <em>Excellence Award (2nd Place)</em></li>
+                  <li><span>2026</span> BUSAN DIVE 2026 <em>3rd Place · Jim Carry Sponsor Award</em></li>
+                  <li><span>2026</span> Chungnam IT KotH Hacking Hackathon <em>Excellence Award</em></li>
+                  <li><span>2024</span> Probono ICT Mentoring · Social Sector App Development Contest <em>Honorable Mention</em></li>
+                  <li><span>2020</span> K-Cyber Security Challenge · AI-based Malicious Code Detection <em>1st Place, Chungcheong Region</em></li>
+              </ol>
+    </div>
+  </div>
+  </div>
+
+      <a class="feature" href="/posts/30">
+                    <div class="photo-pair">
+                      <figure class="photo photo-feature photo-record"><img src="/feature_2_record.png" alt="" width="736" height="736"></figure>
+                      <figure class="photo photo-feature"><img src="/feature_3_white.png" alt="" width="716" height="716"></figure>
+                  </div>
+            <span class="caption-title">Notes <em>of</em> NIMDA—</span>
+      <span class="caption">CS 면접대비 Log1001. RAG<br><em>스터디</em> · 2026.12.01</span>
+    </a>
+  
+<nav class="filter" aria-label="카테고리">
+  <a href="/" aria-current="page">전체</a>
+      <a href="/category/study">스터디</a>
+  </nav>
+
+<div class="columns list">
+      <section class="month">
+      <h2>2026년 12월</h2>
+      <ol>
+                  <li><a href="/posts/30">CS 면접대비 Log1001. RAG</a> <span>스터디</span></li>
+              </ol>
+    </section>
+  </div>
+
+    </main>
+
+    <footer class="site-footer">© 2026 Nimda</footer>
+
+<dialog id="settings" class="settings" aria-labelledby="settings-title">
+  <form method="post" action="/settings" class="settings-form">
+    <input type="hidden" name="back" value="/">
+    <div class="settings-head">
+      <h2 id="settings-title">설정</h2>
+      <button type="button" class="settings-close" data-close aria-label="닫기">×</button>
+    </div>
+    <div class="settings-body">
+              
+              <fieldset class="choice">
+          <legend>테마</legend>
+          <div class="options">
+                          <label class="option">
+                <input type="radio" name="theme" value="light" checked>
+                <span class="preview preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="option-name">라이트</span>
+                <span class="option-note">밝은 바탕</span>
+              </label>
+                          <label class="option">
+                <input type="radio" name="theme" value="dark">
+                <span class="preview preview-dark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="option-name">다크</span>
+                <span class="option-note">어두운 바탕</span>
+              </label>
+                      </div>
+        </fieldset>
+          </div>
+    <div class="settings-foot">
+      <button type="button" class="btn" data-close>닫기</button>
+      
+    </div>
+  </form>
+</dialog>
+    <script src="/theme.js"></script>
+  </body>
+</html>

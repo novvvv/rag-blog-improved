@@ -30,3 +30,5 @@ __pycache__/
 # ---- MLOps ----
 # 실행하면 생기는 질문 저장소, 모델 버전, 보고서
 /mlops/var/
+.vercel
+.env*

@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html lang="ko" data-design="minimal" data-theme="light">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>CS 면접대비 Log1001. RAG</title>
+    <link rel="icon" href="data:,">
+    <!-- 영문 큰 제목 Cormorant Garamond, 한글 Noto Serif KR — 모두 SIL OFL -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Noto+Serif+KR:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/minimal.css">
+    <link rel="stylesheet" href="/settings.css">
+  </head>
+  <body>
+    <header class="site">
+<nav class="menu" aria-label="메뉴">
+  <a href="/" aria-current="page">글</a>
+      <button id="theme" type="button">다크</button>
+  <button id="open-settings" type="button" aria-haspopup="dialog">설정</button>
+</nav>
+    </header>
+
+    <main class="page">
+<article>
+  <h1 class="title post-title">CS 면접대비 Log1001. RAG</h1>
+  <p class="intro">
+    <a href="/category/study">스터디</a><br>
+    2026.12.01 · 님다 운영진
+  </p>
+  <div class="prose single"><p>1. RAG를 왜 사용하는가?<br>
+なぜラグを使用するか？</p>
+<p>RAG(Retrieval-Augmented Generation, 검색 증강 생성)는 LLM이 답변을 생성하기 전에 외부 지식 베이스에서 관련 정보를 먼저 검색하여 참조하도록 만드는 아키텍쳐입니다.</p>
+<p>상용 LLM은 학습 시점 이후의 최신 정보나 기업 내부의 비공개 데이터를 알지 못하기에, 이로 인해 없는 사실을 지어내는 할루시네이션(Hallucination) 한계가 존재합니다. 이를 해결하기 위하여, 매번 모델을 재학습(Fine-Tuning)하는 것은 비용과 시간이 많이 들기에, 외부 데이터를 참조하도록 하는 RAG 아키텍쳐를 채택합니다.</p>
+</div>
+  </article>
+
+<nav class="pager" aria-label="이전 글, 다음 글">
+  <span></span>  </nav>
+    </main>
+
+    <footer class="site-footer">© 2026 Nimda</footer>
+
+<dialog id="settings" class="settings" aria-labelledby="settings-title">
+  <form method="post" action="/settings" class="settings-form">
+    <input type="hidden" name="back" value="/posts/30">
+    <div class="settings-head">
+      <h2 id="settings-title">설정</h2>
+      <button type="button" class="settings-close" data-close aria-label="닫기">×</button>
+    </div>
+    <div class="settings-body">
+              
+              <fieldset class="choice">
+          <legend>테마</legend>
+          <div class="options">
+                          <label class="option">
+                <input type="radio" name="theme" value="light" checked>
+                <span class="preview preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="option-name">라이트</span>
+                <span class="option-note">밝은 바탕</span>
+              </label>
+                          <label class="option">
+                <input type="radio" name="theme" value="dark">
+                <span class="preview preview-dark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="option-name">다크</span>
+                <span class="option-note">어두운 바탕</span>
+              </label>
+                      </div>
+        </fieldset>
+          </div>
+    <div class="settings-foot">
+      <button type="button" class="btn" data-close>닫기</button>
+      
+    </div>
+  </form>
+</dialog>
+    <script src="/theme.js"></script>
+  </body>
+</html>
