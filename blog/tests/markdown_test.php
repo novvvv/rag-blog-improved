@@ -1,0 +1,87 @@
+<?php
+// 본문 형식(src/markdown.php) 시험. 실행: php blog/tests/markdown_test.php
+// 가장 중요한 것은 XSS: 무엇을 저장하든 정해진 태그 말고는 HTML이 나가면 안 된다.
+
+require __DIR__ . '/../src/markdown.php';
+function h(?string $text): string { return htmlspecialchars($text ?? '', ENT_QUOTES, 'UTF-8'); }
+
+$failed = 0;
+function check(string $name, bool $ok): void
+{
+    global $failed;
+    echo ($ok ? '  ok   ' : '  FAIL ') . $name . "\n";
+    $failed += $ok ? 0 : 1;
+}
+
+// ── 블록 ──
+check('문단과 줄바꿈', render_body("첫 줄\n둘째 줄\n\n새 문단") === "<p>첫 줄<br>\n둘째 줄</p>\n<p>새 문단</p>\n");
+check('제목', str_contains(render_body("## 큰 제목\n### 작은 제목"), "<h2>큰 제목</h2>\n<h3>작은 제목</h3>"));
+check('인용 안 문단', render_body("> 하나\n>\n> 둘") === "<blockquote><p>하나</p><p>둘</p></blockquote>\n");
+check('글머리 목록', render_body("- 사과\n- 배") === "<ul><li>사과</li><li>배</li></ul>\n");
+check('번호 목록', render_body("1. 하나\n2. 둘") === "<ol><li>하나</li><li>둘</li></ol>\n");
+check('구분선', render_body("위\n\n---\n\n아래") === "<p>위</p>\n<hr>\n<p>아래</p>\n");
+check('올린 사진', str_contains(render_body('![동방](/uploads/0123456789abcdef0123456789abcdef.jpg)'),
+    '<figure><img src="/uploads/0123456789abcdef0123456789abcdef.jpg" alt="동방" loading="lazy"></figure>'));
+check('줄 앞 \\ 는 글자', render_body("\\- 목록 아님") === "<p>- 목록 아님</p>\n");
+check('기존 더미 글 (기호 없는 글)은 그대로', render_body("정기 모임은 7시입니다. 2~3명이 짝을 이룹니다.") === "<p>정기 모임은 7시입니다. 2~3명이 짝을 이룹니다.</p>\n");
+
+// ── 인라인 ──
+check('굵게·기울임·밑줄·취소선', render_inline('**굵게** *기울임* ++밑줄++ ~~취소~~') === '<strong>굵게</strong> <em>기울임</em> <u>밑줄</u> <s>취소</s>');
+check('링크', render_inline('[님다](https://example.com/a?b=1&c=2)') === '<a href="https://example.com/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer nofollow">님다</a>');
+check('링크 글자 안 꾸밈', str_contains(render_inline('[**굵은 링크**](https://example.com)'), '><strong>굵은 링크</strong></a>'));
+check('\\ 로 기호를 글자로', render_inline('5 \\* 3 = 15, \\*\\*굵게 아님\\*\\*') === '5 * 3 = 15, **굵게 아님**');
+check('곱하기 기호 사이 공백', render_inline('2 * 3 * 4') === '2 * 3 * 4');
+
+// ── XSS: 정해진 태그 말고는 나가지 않는다 ──
+$evil = [
+    '<script>alert(1)</script>',
+    '<img src=x onerror=alert(1)>',
+    '[누르기](javascript:alert(1))',
+    '[누르기](https://a.com" onmouseover="alert(1))',
+    '[x](https://a.com/"><script>alert(1)</script>)',
+    '![x](https://evil.com/a.jpg)',
+    '![x](/uploads/../../etc/passwd)',
+    '![a" onerror="alert(1)](/uploads/0123456789abcdef0123456789abcdef.jpg)',
+    "**<b>굵게</b>**",
+    "> <iframe src=//evil>",
+    '## <svg onload=alert(1)>',
+];
+// 결과 HTML을 실제로 파싱해서, 허용한 태그·속성만 있는지, 주소가 안전한지 본다 (글자로 찾으면 alt 안의 글자까지 잡는다)
+const ALLOWED = ['p' => [], 'br' => [], 'h2' => [], 'h3' => [], 'blockquote' => [], 'ul' => [], 'ol' => [], 'li' => [], 'hr' => [],
+    'figure' => [], 'img' => ['src', 'alt', 'loading'], 'strong' => [], 'em' => [], 'u' => [], 's' => [], 'a' => ['href', 'target', 'rel']];
+function unsafe_parts(string $html): array
+{
+    $doc = new DOMDocument();
+    @$doc->loadHTML('<?xml encoding="utf-8"?><div id="root">' . $html . '</div>', LIBXML_NOERROR);
+    $problems = [];
+    foreach ($doc->getElementById('root')->getElementsByTagName('*') as $element) {
+        $tag = strtolower($element->tagName);
+        if (!isset(ALLOWED[$tag])) {
+            $problems[] = "<$tag>";
+            continue;
+        }
+        foreach ($element->attributes as $attr) {
+            if (!in_array($attr->name, ALLOWED[$tag], true)) {
+                $problems[] = "$tag@{$attr->name}";
+            }
+        }
+        if ($tag === 'a' && !preg_match('#^https?://#', $element->getAttribute('href'))) {
+            $problems[] = 'a@href=' . $element->getAttribute('href');
+        }
+        if ($tag === 'img' && !preg_match(UPLOAD_PATH_PATTERN, $element->getAttribute('src'))) {
+            $problems[] = 'img@src=' . $element->getAttribute('src');
+        }
+    }
+    return $problems;
+}
+foreach ($evil as $input) {
+    check('XSS 막힘: ' . $input, unsafe_parts(render_body($input)) === []);
+}
+check('시험 도구가 위험한 HTML을 실제로 잡는지', unsafe_parts('<img src=x onerror=alert(1)><script></script>') !== []);
+
+// ── 글자만 (요약·챗봇용) ──
+check('글자만: 기호와 사진 줄을 뺌', plain_text("## 제목\n\n**굵게** [링크](https://a.com)\n\n![x](/uploads/0123456789abcdef0123456789abcdef.png)\n\n- 하나\n\n5 \\* 3") === "제목\n\n굵게 링크\n\n하나\n\n5 * 3");
+check('본문의 사진 경로', body_upload_paths("![](/uploads/0123456789abcdef0123456789abcdef.webp)\n\n![](https://x.com/a.jpg)") === ['/uploads/0123456789abcdef0123456789abcdef.webp']);
+
+echo $failed ? "\n{$failed}개 실패\n" : "\n모두 통과\n";
+exit($failed ? 1 : 0);

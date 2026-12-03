@@ -1,0 +1,14 @@
+# 기준 모델 (train_baseline.py, detect_server.py)
+scikit-learn==1.9.1
+pandas==3.1.1
+kiwipiepy==0.25.1   # 형태소 분석
+
+# 탐지 API (detect_server.py)
+fastapi==0.165.0
+uvicorn==0.54.0
+
+# 범용 가드 모델 비교 (detect_server_hub.py의 Prompt Guard 2 · ProtectAI, detect_server.py의 MODEL 지정)
+torch==2.15.0
+transformers==5.22.2
+sentencepiece==0.2.3
+protobuf==7.36.2

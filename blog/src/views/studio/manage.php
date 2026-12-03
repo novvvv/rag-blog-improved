@@ -1,0 +1,89 @@
+<?php /* 글 관리: 임시저장 글은 맨 위에 따로, 나머지는 최근 고친 순서의 목록.
+   위쪽 숫자 요약 + 상태 필터(전체·발행·임시저장·비공개) + 제목 검색. 필터와 검색은 이 화면 안에서만 거른다 (아래 스크립트)
+   한 줄: 날짜 | 제목 + 작은 정보(카테고리 · 공개 범위 · 사진 · 고친 날) | 할 일(수정 · 보기 · 삭제, 마우스를 올리면 보임) */
+$drafts = array_values(array_filter($posts, fn($p) => $p['status'] === 'draft'));
+$published = array_values(array_filter($posts, fn($p) => $p['status'] !== 'draft'));
+$privateCount = count(array_filter($published, fn($p) => $p['visibility'] === 'private'));
+$filters = ['all' => ['전체', count($posts)], 'published' => ['발행', count($published) - $privateCount], 'draft' => ['임시저장', count($drafts)], 'private' => ['비공개', $privateCount]];
+$row = function (array $item): void { ?>
+  <?php $kind = $item['status'] === 'draft' ? 'draft' : ($item['visibility'] === 'private' ? 'private' : 'published'); ?>
+  <li class="m-row" data-kind="<?= $kind ?>" data-title="<?= h(mb_strtolower($item['title'])) ?>">
+    <time class="m-date" datetime="<?= h(substr($item['created_at'], 0, 10)) ?>"><?= h(format_date($item['created_at'])) ?></time>
+    <div class="m-main">
+      <?php $title = $item['title'] !== '' ? $item['title'] : '제목 없음'; ?>
+      <a class="m-title" href="<?= $kind === 'draft' ? '/posts/' . (int) $item['id'] . '/edit' : '/posts/' . (int) $item['id'] ?>"><?= h($title) ?></a>
+      <p class="m-meta">
+        <?php if ($kind === 'draft'): ?><span class="m-tag m-tag-draft">임시저장</span><?php elseif ($kind === 'private'): ?><span class="m-tag m-tag-private">비공개</span><?php endif ?>
+        <span><?= h(category_name($item['page'])) ?></span>
+        <?php if ($item['photos']): ?><span>사진 <?= (int) $item['photos'] ?></span><?php endif ?>
+        <?php if ($item['updated_at']): ?><span>고침 <?= h(date('m.d H:i', strtotime($item['updated_at']))) ?></span><?php endif ?>
+      </p>
+    </div>
+    <div class="m-actions">
+      <a href="/posts/<?= (int) $item['id'] ?>/edit">수정</a>
+      <?php if ($kind !== 'draft'): ?><a href="/posts/<?= (int) $item['id'] ?>">보기</a><?php endif ?>
+      <form method="post" action="/posts/<?= (int) $item['id'] ?>/delete" onsubmit="return confirm('이 글을 지울까요? 되돌릴 수 없습니다.')">
+        <?= csrf_field() ?><input type="hidden" name="back" value="/manage">
+        <button type="submit">삭제</button>
+      </form>
+    </div>
+  </li>
+<?php }; ?>
+<?php require __DIR__ . '/_bar.php' ?>
+<main class="manage">
+  <header class="m-head">
+    <div>
+      <h1>글 관리</h1>
+      <p class="m-count">글 <?= count($posts) ?>개 · 발행 <?= count($published) ?> · 임시저장 <?= count($drafts) ?></p>
+    </div>
+    <a class="primary-btn" href="/write">새 글 쓰기</a>
+  </header>
+  <?php if ($flash): ?><p class="flash" role="status"><?= h($flash) ?></p><?php endif ?>
+
+  <div class="m-tools">
+    <div class="m-filters" role="group" aria-label="상태로 거르기">
+      <?php foreach ($filters as $key => [$label, $n]): ?>
+        <button type="button" data-filter="<?= $key ?>" aria-pressed="<?= $key === 'all' ? 'true' : 'false' ?>"><?= $label ?> <span><?= $n ?></span></button>
+      <?php endforeach ?>
+    </div>
+    <input class="m-search" type="search" placeholder="제목 검색" aria-label="제목 검색">
+  </div>
+
+  <?php if ($drafts): ?>
+    <section class="m-group" data-group="draft">
+      <h2>임시저장</h2>
+      <ol class="m-list"><?php foreach ($drafts as $item) $row($item) ?></ol>
+    </section>
+  <?php endif ?>
+  <section class="m-group">
+    <h2>발행한 글</h2>
+    <ol class="m-list"><?php foreach ($published as $item) $row($item) ?></ol>
+  </section>
+  <p class="empty" <?= $posts ? 'hidden' : '' ?>><?= $posts ? '맞는 글이 없습니다.' : '아직 글이 없습니다.' ?></p>
+</main>
+<script>
+  // 상태 필터와 제목 검색: 서버에 다시 묻지 않고 이 화면의 줄만 숨긴다. 빈 묶음은 제목까지 숨긴다
+  (() => {
+    const buttons = document.querySelectorAll(".m-filters button");
+    const search = document.querySelector(".m-search");
+    const empty = document.querySelector(".manage .empty");
+    let filter = "all";
+    const apply = () => {
+      const q = search.value.trim().toLowerCase();
+      let shown = 0;
+      document.querySelectorAll(".m-row").forEach((row) => {
+        const ok = (filter === "all" || row.dataset.kind === filter) && (!q || row.dataset.title.includes(q));
+        row.hidden = !ok;
+        if (ok) shown++;
+      });
+      document.querySelectorAll(".m-group").forEach((group) => { group.hidden = !group.querySelector(".m-row:not([hidden])"); });
+      if (document.querySelectorAll(".m-row").length) empty.hidden = shown > 0;
+    };
+    buttons.forEach((button) => button.addEventListener("click", () => {
+      filter = button.dataset.filter;
+      buttons.forEach((b) => b.setAttribute("aria-pressed", String(b === button)));
+      apply();
+    }));
+    search.addEventListener("input", apply);
+  })();
+</script>

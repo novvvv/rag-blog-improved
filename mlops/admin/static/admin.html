@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="ko" data-theme="light">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>관리자 · 님다 MLOps</title>
+  <link rel="icon" href="data:,">
+  <script src="/static/theme-init.js"></script>
+  <!-- 블로그 기본(미니멀) 디자인과 같은 톤: 화면 글자 Pretendard, 제목 Cormorant Garamond · Noto Serif KR (모두 SIL OFL) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@400;500&family=Noto+Serif+KR:wght@400;600&display=swap">
+  <link rel="stylesheet" href="/static/admin.css">
+</head>
+<body>
+  <header class="topbar">
+    <a class="logo" href="#overview">NIMDA <span>MLOps</span></a>
+    <nav class="bar-nav" aria-label="바로가기">
+      <a href="http://127.0.0.1:3000/chat" target="_blank" rel="noopener">챗봇</a>
+      <button id="theme" type="button">다크</button>
+      <button id="logout" type="button" hidden>로그아웃</button>
+    </nav>
+  </header>
+
+  <main class="admin">
+    <nav class="tabs" id="tabs" aria-label="대시보드 화면" hidden>
+      <a href="#overview">개요</a>
+      <a href="#review">검토 큐</a>
+      <a href="#candidates">학습 후보</a>
+      <a href="#pipeline">파이프라인</a>
+      <a href="#models">모델</a>
+      <a href="#arch">구조</a>
+    </nav>
+    <p id="notice" class="error" role="alert" hidden></p>
+    <div id="view" class="view"></div>
+  </main>
+  <div id="tooltip" class="tooltip" hidden></div>
+
+  <script src="/static/arch.js"></script>
+  <script src="/static/admin.js"></script>
+</body>
+</html>
