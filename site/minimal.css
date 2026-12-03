@@ -115,7 +115,7 @@ a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-under
 .feature { display: block; margin-top: 8px; text-align: center; }
 .feature:hover { text-decoration: none; }
 .feature:hover .caption { text-decoration: underline; text-underline-offset: 3px; }
-/* 사진 아래 캡션 제목: "Notes of NIMDA—" (작은 대문자, of만 기울임) */
+/* 사진 아래 캡션 제목: "Notes of doil—" (작은 대문자, of만 기울임) */
 .caption-title { display: block; margin-top: 24px; font-family: var(--display); font-size: 13px; letter-spacing: 0.14em; text-transform: uppercase; }
 .caption-title em { font-size: 14px; letter-spacing: 0; text-transform: none; }
 .caption { display: block; max-width: 260px; margin: 10px auto 0; font-size: 12px; color: var(--soft); }

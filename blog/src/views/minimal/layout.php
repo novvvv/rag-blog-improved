@@ -22,7 +22,7 @@
 <?= $content ?>
     </main>
 
-    <footer class="site-footer">© <?= date('Y') ?> Nimda<?php if (!is_admin() && writing_enabled()): ?> · <a href="/login">운영진</a><?php endif ?></footer>
+    <footer class="site-footer">© <?= date('Y') ?> doildev<?php if (!is_admin() && writing_enabled()): ?> · <a href="/login">관리</a><?php endif ?></footer>
 
 <?php require __DIR__ . '/../settings.php' ?>
     <script src="<?= asset('/theme.js') ?>"></script>

@@ -11,7 +11,7 @@ foreach ($items as $item) {
 $latest = $items[0] ?? null;
 $heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['category']) ? category_name($filter['category']) : (isset($filter['month']) ? format_month($filter['month']) : null));
 ?>
-<h1 class="title"><?= $heading ? h($heading) : 'NIMDA' ?></h1>
+<h1 class="title"><?= $heading ? h($heading) : 'doildev' ?></h1>
 <?php if (!$heading) require __DIR__ . '/_nav.php' ?>
 
 <?php if ($heading): ?>
@@ -19,15 +19,15 @@ $heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['catego
 <?php else: ?>
   <p class="intro">
     A<br>
-    student-run<br>
-    교내 개발 동아리, <em>님다</em>의<br>
-    공지와 스터디 기록.
+    developer's<br>
+    notebook, <em>doil</em>의<br>
+    공부와 만든 것들의 기록.
   </p>
 
   <div class="prose about">
     <div class="about-left">
-      <p>NIMDA는 2019년에 만들어진 교내 개발 동아리입니다. <em>웹 개발, 알고리즘, 보안</em> 세 분야를 함께 공부하며, 정기 모임은 매주 수요일 저녁 7시 공학관 302호에서 열립니다. 지금 회원은 약 40명입니다.</p>
-      <p>스터디마다 한 사람이 발표를 맡고, 학기마다 해커톤을 엽니다. 선배 한 명과 신입 두세 명이 짝을 이루는 <em>멘토링</em>이 있고, 활동은 마일리지로 쌓입니다. 이 블로그에는 그 공지와 기록을 모으고, 글을 읽고 답하는 챗봇과 그 챗봇을 지키는 보안 필터를 직접 만들어 함께 운영합니다.</p>
+      <p><em>웹 개발, 알고리즘, 보안</em>을 공부하며 배운 것과 만든 것을 기록합니다. 면접 대비로 정리한 CS 개념, 스터디에서 발표한 내용, 대회와 프로젝트에서 부딪힌 문제를 글로 남깁니다.</p>
+      <p>이 블로그는 실험장이기도 합니다. 글을 읽고 답하는 <em>RAG 챗봇</em>과 그 챗봇을 지키는 프롬프트 인젝션 탐지 필터, 놓친 질문을 다시 학습시키는 MLOps 파이프라인을 직접 만들어 붙였습니다. 코드는 <a href="https://github.com/novvvv" target="_blank" rel="noopener">GitHub</a>에 있습니다.</p>
     </div>
     <div class="about-awards about-papers">
       <h2>Papers</h2>
@@ -60,7 +60,7 @@ $heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['catego
           <?php endforeach ?>
         </div>
       <?php else: $photo = ['post' => $latest]; require __DIR__ . '/_photo.php'; endif ?>
-      <span class="caption-title">Notes <em>of</em> NIMDA—</span>
+      <span class="caption-title">Notes <em>of</em> doil—</span>
       <span class="caption"><?= h($latest['title']) ?><br><em><?= h(category_name($latest['page'])) ?></em> · <?= format_date($latest['created_at']) ?></span>
     </a>
   <?php endif ?>

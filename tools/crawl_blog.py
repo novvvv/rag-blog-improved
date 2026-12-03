@@ -25,7 +25,7 @@ def rewrite(html):
     html = re.sub(r'\s*<a href="http://127\.0\.0\.1:\d+"[^>]*>대시보드</a>', '', html)
     html = re.sub(r'href="http://127\.0\.0\.1:\d+"[^>]*>대시보드', 'href="/dashboard">대시보드', html)
     html = html.replace('href="/chat"', 'href="/chat"')
-    html = re.sub(r'\s*·\s*<a href="/login">운영진</a>', '', html)
+    html = re.sub(r'\s*·\s*<a href="/login">[^<]*</a>', '', html)
     html = re.sub(r'<a href="/login">[^<]*</a>', '', html)
     # 디자인 고르기(정적 사이트에서는 미니멀 하나뿐)와 서버로 보내는 저장 버튼 제거. 테마는 theme.js가 바로 바꾼다
     html = re.sub(r'<fieldset class="choice">\s*<legend>디자인</legend>.*?</fieldset>', '', html, flags=re.S)

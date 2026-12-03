@@ -4,6 +4,7 @@
   <a href="/chat"<?= $current === 'chat' ? ' aria-current="page"' : '' ?>>챗봇</a>
   <?php if ($dashboard = admin_url()): ?><a href="<?= h($dashboard) ?>" target="_blank" rel="noopener">대시보드</a><?php endif ?>
   <?php if (is_admin()): ?><a href="/write">글쓰기</a><a href="/manage">관리</a><?php endif ?>
+  <a href="https://github.com/novvvv" target="_blank" rel="noopener">GitHub</a>
   <button id="theme" type="button"><?= $theme === 'dark' ? '라이트' : '다크' ?></button>
   <button id="open-settings" type="button" aria-haspopup="dialog">설정</button>
 </nav>

@@ -48,7 +48,7 @@ function handle_write_routes(string $method, string $path): bool
         $post = editable_post((int) $match[1]);
         if ($post === null) {
             http_response_code(404);
-            render('not_found', [], 'posts', '찾을 수 없음 · 님다');
+            render('not_found', [], 'posts', '찾을 수 없음 · doildev');
         } else {
             render_studio('editor', ['post' => post_resource($post), 'draftCount' => count(drafts())], '글 수정');
         }

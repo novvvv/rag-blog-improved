@@ -3,7 +3,7 @@
   <h1 class="title post-title"><?= h($post['title']) ?></h1>
   <p class="intro">
     <a href="/?category=<?= $post['page'] ?>"><?= h(category_name($post['page'])) ?></a><br>
-    <?= format_date($post['created_at']) ?> · 님다 운영진
+    <?= format_date($post['created_at']) ?> · doil
   </p>
   <div class="prose single"><?= render_body($post['body']) ?></div>
   <?php require __DIR__ . '/../_post_tools.php' ?>

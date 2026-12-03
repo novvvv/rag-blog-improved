@@ -29,14 +29,14 @@ if ($method === 'GET' && $path === '/') {
     $post = find_visible_post((int) $match[1]);
     if ($post === null) {
         http_response_code(404);
-        render('not_found', [], 'posts', '찾을 수 없음 · 님다');
+        render('not_found', [], 'posts', '찾을 수 없음 · doildev');
     } else {
         render('show', ['post' => $post, 'others' => other_posts($post), 'adjacent' => adjacent_posts($post)], 'posts', $post['title']);
     }
 
 // GET /chat  챗봇 화면
 } elseif ($method === 'GET' && $path === '/chat') {
-    render('chat', [], 'chat', '챗봇 · 님다');
+    render('chat', [], 'chat', '챗봇 · doildev');
 
 // POST /chat  요청 본문: { "question": "스터디 언제야?" }
 // 질문을 RAG 서버에 그대로 넘기고, 받은 답을 화면(chat.js)에 돌려준다
@@ -120,5 +120,5 @@ if ($method === 'GET' && $path === '/') {
 
 } else {
     http_response_code(404);
-    render('not_found', [], 'posts', '찾을 수 없음 · 님다');
+    render('not_found', [], 'posts', '찾을 수 없음 · doildev');
 }

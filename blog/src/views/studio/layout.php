@@ -4,7 +4,7 @@
   <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title><?= h($title) ?> · 님다</title>
+    <title><?= h($title) ?> · doildev</title>
     <link rel="icon" href="data:,">
     <?php if (is_admin()): ?><meta name="csrf-token" content="<?= h(csrf_token()) ?>"><?php endif ?>
     <!-- 화면 글자 Pretendard, 본문 Noto Serif KR — 모두 SIL OFL -->

@@ -79,7 +79,7 @@ blog/tests/api_test.sh
 
 ## 배포 (Vercel)
 
-`site/` 의 정적 블로그가 배포됩니다: https://nimda-demo.vercel.app
+`site/` 의 정적 블로그가 배포됩니다: https://doil-blog.vercel.app
 GitHub `main` 에 push하면 Vercel이 자동으로 배포합니다 (저장소 맨 위 `vercel.json` 이 `site/` 를 그대로 내보냄).
 정적 사이트라 LLM 챗봇, 탐지 필터, 대시보드, 글쓰기는 들어가지 않습니다.
 

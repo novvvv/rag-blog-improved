@@ -289,7 +289,7 @@ function render(string $view, array $vars, string $current, ?string $title = nul
     ob_start();
     require __DIR__ . "/views/$design/$view.php";
     $content = ob_get_clean();
-    $title = $title ?? '님다';
+    $title = $title ?? 'doildev';
     require __DIR__ . "/views/$design/layout.php";
 }
 
