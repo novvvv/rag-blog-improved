@@ -34,7 +34,9 @@ function tick() {
   clock.textContent = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false });
 }
 
-applyTheme(root.dataset.theme);
+// 정적 사이트(Vercel)에서는 서버가 쿠키를 읽지 못하므로, 고른 테마가 있으면 그걸로 다시 맞춘다
+const saved = document.cookie.match(/(?:^|; )theme=(light|dark)(?:;|$)/);
+applyTheme(saved ? saved[1] : root.dataset.theme);
 if (clock) {
   tick();
   setInterval(tick, 30 * 1000);

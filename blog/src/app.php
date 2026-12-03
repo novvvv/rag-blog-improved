@@ -182,7 +182,8 @@ function design(): string
 
 function theme(): string
 {
-    return setting('theme', THEMES);
+    $value = $_COOKIE['theme'] ?? '';
+    return is_string($value) && isset(THEMES[$value]) ? $value : 'dark'; // 처음 온 사람은 다크
 }
 
 // 설정을 저장한 뒤 돌아갈 주소. 다른 사이트로 보내지 않도록 이 사이트 안의 경로만 받는다
