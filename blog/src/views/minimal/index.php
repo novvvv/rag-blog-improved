@@ -26,7 +26,7 @@ $heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['catego
 
   <div class="prose about">
     <div class="about-left">
-      <p>안녕하세요, 백엔드 엔지니어 doil의 블로그입니다. AI가 순식간에 정답을 내놓는 시대에 기술 블로그가 어떤 의미가 있을지 고민할 때도 있지만, 그래서 더욱 사람이 직접 부딪히고 고민한 기록의 가치를 믿습니다. 남의 답이나 AI의 요약을 그대로 옮기기보다, 원리를 납득하고 제 언어로 다시 풀어낸 글을 지향하며 CS 개념부터 트러블슈팅, 다양한 프로젝트 경험을 정리하고 있습니다.</p>
+      <p>안녕하세요, 백엔드 엔지니어 doil의 블로그입니다. AI가 순식간에 정답을 내놓는 시대에 기술 블로그가 어떤 의미가 있을지 고민할 때도 있지만, 그래서 <mark>더욱 사람이 직접 부딪히고 고민한 기록의 가치를 믿습니다.</mark> 남의 답이나 AI의 요약을 그대로 옮기기보다, 원리를 납득하고 제 언어로 다시 풀어낸 글을 지향하며 CS 개념부터 트러블슈팅, 다양한 프로젝트 경험을 정리하고 있습니다.</p>
       <p>2021년부터 운영해 온 기존 블로그 <a href="https://novlog.tistory.com/" target="_blank" rel="noopener">nov.Zip</a>과는 별개로, 이 공간에는 글을 기반으로 답해주는 RAG 챗봇과 필터링 기능 등 새로운 시도들도 함께 녹여내고 있습니다. 구현된 기능의 소스 코드는 <a href="https://github.com/novvvv" target="_blank" rel="noopener">GitHub</a>에서 확인하실 수 있습니다.</p>
     </div>
     <div class="about-awards about-papers">
