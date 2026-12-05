@@ -13,6 +13,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=IBM+Plex+Mono:wght@400;500&display=swap">
     <link rel="stylesheet" href="<?= asset('/record.css') ?>">
     <link rel="stylesheet" href="<?= asset('/settings.css') ?>">
+<?php require __DIR__ . '/../_math.php' ?>
   </head>
   <body>
     <p class="stamp"><b>NIMDA</b><span>Club records</span></p>
@@ -41,5 +42,8 @@
 
 <?php require __DIR__ . '/../settings.php' ?>
     <script src="<?= asset('/theme.js') ?>"></script>
+<?php if (str_contains($content, 'class="demo"')): /* 본문에 움직이는 그림이 있는 글만 */ ?>
+    <script src="<?= asset('/demos.js') ?>"></script>
+<?php endif ?>
   </body>
 </html>

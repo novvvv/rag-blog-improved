@@ -25,12 +25,36 @@ check('올린 사진', str_contains(render_body('![동방](/uploads/0123456789ab
 check('줄 앞 \\ 는 글자', render_body("\\- 목록 아님") === "<p>- 목록 아님</p>\n");
 check('기존 더미 글 (기호 없는 글)은 그대로', render_body("정기 모임은 7시입니다. 2~3명이 짝을 이룹니다.") === "<p>정기 모임은 7시입니다. 2~3명이 짝을 이룹니다.</p>\n");
 
+// ── 움직이는 그림 (::: 이름) ──
+check('움직이는 그림', render_body("위\n::: sigmoid\n아래") === "<p>위</p>\n<figure class=\"demo\" data-demo=\"sigmoid\"><figcaption>시그모이드 함수</figcaption></figure>\n<p>아래</p>\n");
+check('없는 그림 이름은 글자', render_body("::: rocket") === "<p>::: rocket</p>\n");
+check('그림 이름에 HTML은 글자', render_body('::: <img src=x onerror=alert(1)>') === "<p>::: &lt;img src=x onerror=alert(1)&gt;</p>\n");
+check('줄 앞 \\ 는 그림이 아니라 글자', render_body("\\::: sigmoid") === "<p>::: sigmoid</p>\n");
+
 // ── 인라인 ──
 check('굵게·기울임·밑줄·취소선', render_inline('**굵게** *기울임* ++밑줄++ ~~취소~~') === '<strong>굵게</strong> <em>기울임</em> <u>밑줄</u> <s>취소</s>');
 check('링크', render_inline('[님다](https://example.com/a?b=1&c=2)') === '<a href="https://example.com/a?b=1&amp;c=2" target="_blank" rel="noopener noreferrer nofollow">님다</a>');
 check('링크 글자 안 꾸밈', str_contains(render_inline('[**굵은 링크**](https://example.com)'), '><strong>굵은 링크</strong></a>'));
 check('\\ 로 기호를 글자로', render_inline('5 \\* 3 = 15, \\*\\*굵게 아님\\*\\*') === '5 * 3 = 15, **굵게 아님**');
 check('곱하기 기호 사이 공백', render_inline('2 * 3 * 4') === '2 * 3 * 4');
+
+// ── 형광펜 (==…==) ──
+check('형광펜', render_inline('그래서 ==더욱 사람이== 직접') === '그래서 <mark>더욱 사람이</mark> 직접');
+check('형광펜 안 굵게', render_inline('==**핵심**만==') === '<mark><strong>핵심</strong>만</mark>');
+check('\\= 는 글자 (편집기가 쓴 등호)', render_inline('a \\=\\= b, x\\=\\=y\\=\\=') === 'a == b, x==y==');
+check('띄어 쓴 == 는 형광펜 아님', render_inline('a == b == c') === 'a == b == c');
+check('제목 안 형광펜', render_body('## ==중요==') === "<h2><mark>중요</mark></h2>\n");
+check('수식 안 등호는 그대로', render_inline('$a \\= b$') === '<span class="math">$a = b$</span>');
+
+// ── 수식 ($…$, $$…$$) ──  편집기는 \ 와 + 를 \\, \+ 로 저장한다 (public/editor.js의 escapeText)
+check('문장 안 수식', render_inline('결합식($w_0 \\+ w_1 x$)의') === '결합식(<span class="math">$w_0 + w_1 x$</span>)의');
+check('수식 안 \\ 는 원래 글자로', render_inline('$-\\\\infty$에서') === '<span class="math">$-\\infty$</span>에서');
+check('한 글자 수식', render_inline('확률($P$)은') === '확률(<span class="math">$P$</span>)은');
+check('따로 보이는 수식', render_inline('$$\\\\ln(P) = w^T x$$') === '<span class="math math-display">$$\\ln(P) = w^T x$$</span>');
+check('여러 줄 수식은 한 줄로 (줄바꿈이 <br>이 되지 않게)', render_body("$$\na = b\n$$") === "<p><span class=\"math math-display\">$$ a = b $$</span></p>\n");
+check('수식 안의 *는 기울임이 아님', render_inline('$a *b* c$') === '<span class="math">$a *b* c$</span>');
+check('돈 표시는 수식이 아님', render_inline('사과 $5, 배 $10') === '사과 $5, 배 $10');
+check('$ 하나만 있으면 글자', render_inline('가격은 $3입니다') === '가격은 $3입니다');
 
 // ── XSS: 정해진 태그 말고는 나가지 않는다 ──
 $evil = [
@@ -45,10 +69,16 @@ $evil = [
     "**<b>굵게</b>**",
     "> <iframe src=//evil>",
     '## <svg onload=alert(1)>',
+    '$<script>alert(1)</script>$',
+    '$$<img src=x onerror=alert(1)>$$',
+    '$x$<img src=x onerror=alert(1)>$y$',
+    '$a" onmouseover="alert(1)$',
+    '==<img src=x onerror=alert(1)>==',
+    '==[x](javascript:alert(1))==',
 ];
 // 결과 HTML을 실제로 파싱해서, 허용한 태그·속성만 있는지, 주소가 안전한지 본다 (글자로 찾으면 alt 안의 글자까지 잡는다)
 const ALLOWED = ['p' => [], 'br' => [], 'h2' => [], 'h3' => [], 'blockquote' => [], 'ul' => [], 'ol' => [], 'li' => [], 'hr' => [],
-    'figure' => [], 'img' => ['src', 'alt', 'loading'], 'strong' => [], 'em' => [], 'u' => [], 's' => [], 'a' => ['href', 'target', 'rel']];
+    'figure' => ['class', 'data-demo'], 'figcaption' => [], 'span' => ['class'], 'mark' => [], 'img' => ['src', 'alt', 'loading'], 'strong' => [], 'em' => [], 'u' => [], 's' => [], 'a' => ['href', 'target', 'rel']];
 function unsafe_parts(string $html): array
 {
     $doc = new DOMDocument();
@@ -81,6 +111,8 @@ check('시험 도구가 위험한 HTML을 실제로 잡는지', unsafe_parts('<i
 
 // ── 글자만 (요약·챗봇용) ──
 check('글자만: 기호와 사진 줄을 뺌', plain_text("## 제목\n\n**굵게** [링크](https://a.com)\n\n![x](/uploads/0123456789abcdef0123456789abcdef.png)\n\n- 하나\n\n5 \\* 3") === "제목\n\n굵게 링크\n\n하나\n\n5 * 3");
+check('글자만: 움직이는 그림 줄을 뺌', plain_text("위\n\n::: linear-vs-logistic\n\n아래") === "위\n\n아래");
+check('글자만: 형광펜 기호와 \\= 를 뺌', plain_text('==중요== 그리고 a \\= b') === '중요 그리고 a = b');
 check('본문의 사진 경로', body_upload_paths("![](/uploads/0123456789abcdef0123456789abcdef.webp)\n\n![](https://x.com/a.jpg)") === ['/uploads/0123456789abcdef0123456789abcdef.webp']);
 
 echo $failed ? "\n{$failed}개 실패\n" : "\n모두 통과\n";

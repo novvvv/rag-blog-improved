@@ -440,3 +440,8 @@ details li { padding-left: 12px; line-height: 1.7; border-left: 1px solid var(--
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* 글 본문 형광펜 (글쓰기의 형광펜 도구, ==글자==) */
+:root { --highlight: rgba(232, 120, 150, 0.32); }
+:root[data-theme="dark"] { --highlight: rgba(255, 160, 190, 0.6); }
+.prose mark { color: inherit; background: linear-gradient(transparent 56%, var(--highlight) 56%, var(--highlight) 94%, transparent 94%); padding: 0 1px; -webkit-box-decoration-break: clone; box-decoration-break: clone; }

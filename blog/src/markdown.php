@@ -5,14 +5,30 @@
 // → 무엇이 저장돼 있든 정해진 태그 말고는 HTML이 나갈 수 없다. 규칙은 blog/README.md의 '본문 형식'.
 //
 // 블록 (한 줄 단위)              인라인 (문장 안)
-//   ## 제목 / ### 작은 제목        **굵게**  *기울임*  ++밑줄++  ~~취소선~~
+//   ## 제목 / ### 작은 제목        **굵게**  *기울임*  ++밑줄++  ~~취소선~~  ==형광펜==
 //   > 인용                         [글자](https://주소)   (http, https만)
 //   - 글머리 목록 / 1. 번호 목록    \*  처럼 앞에 \ 를 붙이면 기호를 글자로 쓴다
 //   ---  구분선
 //   ![설명](/uploads/32자리16진수.jpg)  이 블로그에 올린 사진만
+//   ::: sigmoid  움직이는 그림 (아래 DEMOS에 있는 이름만, public/demos.js가 그린다)
+//   수식: $문장 안$, $$따로 보이는 수식$$ (LaTeX. public/math.js가 KaTeX로 그린다)
 //   빈 줄 = 문단 나눔, 문단 안의 줄바꿈 = <br>
 
 const UPLOAD_PATH_PATTERN = '#^/uploads/[0-9a-f]{32}\.(?:jpg|png|gif|webp)$#';
+const DEMO_LINE_PATTERN = '/^::: *([a-z0-9-]+)$/';
+
+// 본문에 넣을 수 있는 움직이는 그림. 이름 → 설명 (편집기와, 스크립트가 꺼진 화면에 보이는 글자).
+// 그림 자체는 public/demos.js에 있다. 새 그림을 만들면 두 곳에 같은 이름으로 더한다.
+const DEMOS = [
+    'linear-vs-logistic' => '선형 회귀와 로지스틱 회귀 비교',
+    'sigmoid' => '시그모이드 함수',
+];
+
+// "::: 이름" 줄이면 그림 이름, 아니면 null
+function demo_name(string $line): ?string
+{
+    return preg_match(DEMO_LINE_PATTERN, trim($line), $m) && isset(DEMOS[$m[1]]) ? $m[1] : null;
+}
 
 function render_body(string $text): string
 {
@@ -58,7 +74,7 @@ function render_body(string $text): string
             continue;
         }
         // 줄 맨 앞의 \ = 그 줄은 블록 기호가 아니라 글자 (예: "\- 이건 목록이 아님")
-        if (preg_match('/^\\\\([#>!\-]|\d)/', $line)) {
+        if (preg_match('/^\\\\([#>!:\-]|\d)/', $line)) {
             $flushQuote();
             $flushList();
             $paragraph[] = substr($line, 1);
@@ -74,6 +90,9 @@ function render_body(string $text): string
         } elseif (preg_match('/^!\[([^\]\n]*)\]\(([^)\s]+)\)$/', trim($line), $m) && preg_match(UPLOAD_PATH_PATTERN, $m[2])) {
             $flushAll();
             $html .= '<figure><img src="' . h($m[2]) . '" alt="' . h($m[1]) . '" loading="lazy"></figure>' . "\n";
+        } elseif (($demo = demo_name($line)) !== null) {
+            $flushAll();
+            $html .= '<figure class="demo" data-demo="' . h($demo) . '"><figcaption>' . h(DEMOS[$demo]) . '</figcaption></figure>' . "\n";
         } elseif (preg_match('/^>(?: (.*))?$/', $line, $m)) {
             $flushParagraph();
             $flushList();
@@ -104,13 +123,22 @@ function render_body(string $text): string
     return $html;
 }
 
-// 문장 안 꾸밈. 순서가 중요하다: ① \기호 를 자리표시로 빼 둠 → ② 전부 h() → ③ 링크를 자리표시로 → ④ 굵게 등 → ⑤ 되돌림
+// 문장 안 꾸밈. 순서가 중요하다: ① \기호 를 자리표시로 빼 둠 → ② 수식을 자리표시로 → ③ 전부 h() → ④ 링크를 자리표시로
+// → ⑤ 굵게 등 → ⑥ 되돌림
 function render_inline(string $text): string
 {
     $escaped = [];
-    $text = preg_replace_callback('/\\\\([\\\\*~+\[\]])/', function ($m) use (&$escaped) {
+    $text = preg_replace_callback('/\\\\([\\\\*~+=\[\]])/', function ($m) use (&$escaped) {
         $escaped[] = $m[1];
         return "\x00E" . (count($escaped) - 1) . "\x00";
+    }, $text);
+
+    // 수식은 꾸밈 규칙(* + ~ [ ])이 건드리지 않게 먼저 빼 둔다. 안의 \기호 는 원래 글자로 되돌린다
+    $math = [];
+    $text = preg_replace_callback(MATH_PATTERN, function ($m) use (&$math, $escaped) {
+        $source = preg_replace_callback("/\x00E(\d+)\x00/", fn($e) => $escaped[(int) $e[1]], $m[0]);
+        $math[] = math_html($source);
+        return "\x00M" . (count($math) - 1) . "\x00";
     }, $text);
 
     $text = h($text);
@@ -124,7 +152,23 @@ function render_inline(string $text): string
     $text = format_inline($text);
 
     $text = preg_replace_callback("/\x00L(\d+)\x00/", fn($m) => $links[(int) $m[1]], $text);
+    $text = preg_replace_callback("/\x00M(\d+)\x00/", fn($m) => $math[(int) $m[1]], $text);
     return preg_replace_callback("/\x00E(\d+)\x00/", fn($m) => h($escaped[(int) $m[1]]), $text);
+}
+
+// 수식: $$...$$ (따로 보이는 수식) 또는 $...$ (문장 안 수식).
+// $$ 는 여러 줄에 걸쳐도 된다. $ 하나는 한 줄 안에서만, 그리고 돈 표시("$5와 $10")를 수식으로 잡지 않도록
+// 여는 $ 바로 뒤와 닫는 $ 바로 앞은 공백이 아니어야 하고 닫는 $ 뒤에 숫자가 오면 안 된다.
+const MATH_PATTERN = '/\$\$(.+?)\$\$|\$(?=[^\s$])([^$\n]*?[^\s$\\\\])\$(?!\d)/s';
+
+// 수식은 원문($ 포함)을 글자 그대로 span에 담는다. 화면에서는 public/math.js가 KaTeX로 그리고,
+// 스크립트가 없거나 편집기에서는 원문이 그대로 보인다 (편집기는 그 글자를 다시 저장하므로 수식이 사라지지 않는다).
+// 줄바꿈은 공백으로 (문단의 줄바꿈 → <br> 이 수식 안에 끼지 않게. TeX에서 줄바꿈은 원래 공백이다)
+function math_html(string $source): string
+{
+    $source = str_replace("\n", ' ', $source);
+    $class = str_starts_with($source, '$$') ? 'math math-display' : 'math';
+    return '<span class="' . $class . '">' . h($source) . '</span>';
 }
 
 function format_inline(string $text): string
@@ -132,6 +176,7 @@ function format_inline(string $text): string
     $text = preg_replace('/\*\*(?=\S)(.+?)(?<=\S)\*\*/su', '<strong>$1</strong>', $text);
     $text = preg_replace('/\+\+(?=\S)(.+?)(?<=\S)\+\+/su', '<u>$1</u>', $text);
     $text = preg_replace('/~~(?=\S)(.+?)(?<=\S)~~/su', '<s>$1</s>', $text);
+    $text = preg_replace('/==(?=\S)(.+?)(?<=\S)==/su', '<mark>$1</mark>', $text);
     return preg_replace('/(?<![*\w])\*(?=\S)(.+?)(?<=\S)\*(?![*\w])/su', '<em>$1</em>', $text);
 }
 
@@ -140,10 +185,10 @@ function plain_text(string $text): string
 {
     $lines = [];
     foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", $text)) as $line) {
-        if (preg_match('/^!\[[^\]]*\]\([^)]*\)$/', trim($line)) || trim($line) === '---') {
-            continue; // 사진, 구분선
+        if (preg_match('/^!\[[^\]]*\]\([^)]*\)$/', trim($line)) || trim($line) === '---' || demo_name($line) !== null) {
+            continue; // 사진, 구분선, 움직이는 그림
         }
-        if (preg_match('/^\\\\([#>!\-]|\d)/', $line)) {
+        if (preg_match('/^\\\\([#>!:\-]|\d)/', $line)) {
             $lines[] = substr($line, 1);
             continue;
         }
@@ -152,8 +197,8 @@ function plain_text(string $text): string
     }
     $text = implode("\n", $lines);
     $text = preg_replace('/\[([^\]\n]+)\]\(https?:\/\/[^\s()<>]+\)/', '$1', $text);
-    $text = preg_replace(['/\*\*(?=\S)(.+?)(?<=\S)\*\*/su', '/\+\+(?=\S)(.+?)(?<=\S)\+\+/su', '/~~(?=\S)(.+?)(?<=\S)~~/su', '/(?<![*\w])\*(?=\S)(.+?)(?<=\S)\*(?![*\w])/su'], '$1', $text);
-    $text = preg_replace('/\\\\([\\\\*~+\[\]])/', '$1', $text);
+    $text = preg_replace(['/\*\*(?=\S)(.+?)(?<=\S)\*\*/su', '/\+\+(?=\S)(.+?)(?<=\S)\+\+/su', '/~~(?=\S)(.+?)(?<=\S)~~/su', '/==(?=\S)(.+?)(?<=\S)==/su', '/(?<![*\w])\*(?=\S)(.+?)(?<=\S)\*(?![*\w])/su'], '$1', $text);
+    $text = preg_replace('/\\\\([\\\\*~+=\[\]])/', '$1', $text);
     return trim(preg_replace("/\n{3,}/", "\n\n", $text));
 }
 

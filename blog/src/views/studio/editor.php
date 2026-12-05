@@ -23,6 +23,7 @@ ob_start(); ?>
   <button type="button" data-cmd="italic" title="기울임 (Ctrl+I)" aria-label="기울임" aria-pressed="false"><i>I</i></button>
   <button type="button" data-cmd="underline" title="밑줄 (Ctrl+U)" aria-label="밑줄" aria-pressed="false"><u>U</u></button>
   <button type="button" data-cmd="strikeThrough" title="취소선" aria-label="취소선" aria-pressed="false"><s>S</s></button>
+  <button type="button" data-cmd="highlight" title="형광펜 (Ctrl+Shift+H)" aria-label="형광펜" aria-pressed="false"><span class="swatch">형광펜</span></button>
   <span class="tool-sep" aria-hidden="true"></span>
   <button type="button" data-cmd="quote" title="인용" aria-pressed="false">“ 인용</button>
   <button type="button" data-cmd="insertUnorderedList" title="글머리 목록" aria-pressed="false">• 목록</button>
@@ -86,4 +87,5 @@ ob_start(); ?>
 
 <div id="toast" class="toast" role="status" hidden></div>
 <script type="application/json" id="initial-post"><?= json_encode($post, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
+<script type="application/json" id="demo-names"><?= json_encode(DEMOS, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP | JSON_HEX_APOS | JSON_HEX_QUOT) ?></script>
 <script src="<?= asset('/editor.js') ?>"></script>

@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Noto+Serif+KR:wght@400;600&display=swap">
     <link rel="stylesheet" href="<?= asset('/minimal.css') ?>">
     <link rel="stylesheet" href="<?= asset('/settings.css') ?>">
+<?php require __DIR__ . '/../_math.php' ?>
   </head>
   <body>
     <header class="site">
@@ -26,5 +27,8 @@
 
 <?php require __DIR__ . '/../settings.php' ?>
     <script src="<?= asset('/theme.js') ?>"></script>
+<?php if (str_contains($content, 'class="demo"')): /* 본문에 움직이는 그림이 있는 글만 */ ?>
+    <script src="<?= asset('/demos.js') ?>"></script>
+<?php endif ?>
   </body>
 </html>
