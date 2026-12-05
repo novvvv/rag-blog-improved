@@ -1,0 +1,92 @@
+<!DOCTYPE html>
+<html lang="ko" data-design="minimal" data-theme="dark">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>ML Study. Logistic Regression</title>
+    <link rel="icon" href="data:,">
+    <!-- 영문 큰 제목 Cormorant Garamond, 한글 Noto Serif KR — 모두 SIL OFL -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;1,400&family=Noto+Serif+KR:wght@400;600&display=swap">
+    <link rel="stylesheet" href="/minimal.css">
+    <link rel="stylesheet" href="/settings.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.css" integrity="sha384-WwGtaC6ywCHxA5cstpj/3+xIZvTez8dq2IcBQaXRkenHZ7FVVq1ZROtURwfbtTlG" crossorigin="anonymous">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.19.1/dist/katex.min.js" integrity="sha384-a1WQdjRj162i159OYq041X6I4K8NenkrI09LlPmiHg0YOb7CR+wJOraXwK9abpnE" crossorigin="anonymous"></script>
+    <script defer src="/math.js"></script>
+  </head>
+  <body>
+    <header class="site">
+<nav class="menu" aria-label="메뉴">
+  <a href="/" aria-current="page">글</a>
+      <a href="https://github.com/novvvv" target="_blank" rel="noopener">GitHub</a>
+  <button id="theme" type="button">라이트</button>
+  <button id="open-settings" type="button" aria-haspopup="dialog">설정</button>
+</nav>
+    </header>
+
+    <main class="page">
+<article>
+  <h1 class="title post-title">ML Study. Logistic Regression</h1>
+  <p class="intro">
+    <a href="/category/study">스터디</a><br>
+    2026.12.05 · doil
+  </p>
+  <div class="prose single"><h3>note0. Linear Regression vs Logistic Regression</h3>
+<p>단순 선형 회귀(Linear Regression)는 <span class="math">$y = ax + b$</span> 형태의 직선 방정식을 통해 연속적인 수치를 예측한다. 만약 이 모델로 공부 시간에 따른 시험 합격 확률을 예측하려고 하면 문제가 발생한다. 직선은 양끝으로 끝없이 뻗어 나가기 때문에, 예를 들어 2시간 이하로 공부한 학생은 합격 확률이 음수(-)로 계산되거나 반대로 공부 시간이 길어지면 확률이 1(100%)을 훌쩍 넘어버릴 수 있다. 우리가 원하는 것은 0(불합격)과 1(합격) 사이의 확률을 바탕으로 두 집단을 나누는 이진 분류(Binary Classification)이므로, 직선 형태의 선형 회귀는 적합하지 않다. 이러한 한계를 해결하고 출력을 0과 1 사이의 확률값으로 제한하기 위해 사용하는 것이 바로 로지스틱 회귀다.</p>
+<figure class="demo" data-demo="linear-vs-logistic"><figcaption>선형 회귀와 로지스틱 회귀 비교</figcaption></figure>
+<h3>note1. About logistic regression</h3>
+<p>로지스틱 회귀는 이름에 &quot;회귀&quot;(Regression)이 들어가지만 실제로는 분류(Classfication) 문제를 해결하기 위한 모델이다. 예측하고자 하는 결과값인 종속변수(y)가 합격/불합격이나 0/1처럼 두 가지 범주로 나뉘는 이분형(Binary) 데이터일 때 사용한다.</p>
+<p>내부적으로 선형회귀식을 통해 데이터가 0과 1중 어디에 속할지 확률을 먼저 계산하고, 해당 확률을 기준으로 특정 집단으로 최종 분류하기에 회귀가 아닌 분류 기법으로 구분한다.</p>
+<h3>note2. odds &amp; log-odds (logit)</h3>
+<p>note3. sigmoid</p>
+<p>선형 회귀의 결과값은 음의 무한대에서 양의 무한대까지 모든 실수 값을 가질 수 있기에, 이를 0과 1사이의 확률값으로 변환하기 위해서 로지스틱 함수(Sigmoid)를 사용한다. S자 커브 형태를 띠는 이 함수는 x축으로 어떠한 값이 입력되더라도 출력값(y)를 항상 0과 1 사이로 제한하여 모델이 확률을 출력할 수 있도록 만들어준다.</p>
+<figure class="demo" data-demo="sigmoid"><figcaption>시그모이드 함수</figcaption></figure>
+<p>S자 커브 형태를 띠는 이 비선형 함수는 <span class="math">$x$</span>축으로 어떠한 값이 입력되더라도 출력값(<span class="math">$y$</span>)을 항상 <span class="math">$0$</span>과 <span class="math">$1$</span> 사이로 제한하여 모델이 이산형 예측값의 확률을 출력할 수 있도록 만들어주며, 인공신경망의 연산 과정에서는 활성화 함수(Activation Function)로도 널리 활용된다.</p>
+<p>note4. Maximum Likelihood Estimation MLE &amp; NLL</p>
+</div>
+  </article>
+
+<nav class="pager" aria-label="이전 글, 다음 글">
+  <a href="/posts/30"><em>이전 글</em>CS 면접대비 Log1001. RAG</a>  </nav>
+    </main>
+
+    <footer class="site-footer">© 2026 doildev</footer>
+
+<dialog id="settings" class="settings" aria-labelledby="settings-title">
+  <form method="post" action="/settings" class="settings-form">
+    <input type="hidden" name="back" value="/posts/31">
+    <div class="settings-head">
+      <h2 id="settings-title">설정</h2>
+      <button type="button" class="settings-close" data-close aria-label="닫기">×</button>
+    </div>
+    <div class="settings-body">
+              
+              <fieldset class="choice">
+          <legend>테마</legend>
+          <div class="options">
+                          <label class="option">
+                <input type="radio" name="theme" value="light">
+                <span class="preview preview-light" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="option-name">라이트</span>
+                <span class="option-note">밝은 바탕</span>
+              </label>
+                          <label class="option">
+                <input type="radio" name="theme" value="dark" checked>
+                <span class="preview preview-dark" aria-hidden="true"><i></i><i></i><i></i></span>
+                <span class="option-name">다크</span>
+                <span class="option-note">어두운 바탕</span>
+              </label>
+                      </div>
+        </fieldset>
+          </div>
+    <div class="settings-foot">
+      <button type="button" class="btn" data-close>닫기</button>
+      
+    </div>
+  </form>
+</dialog>
+    <script src="/theme.js"></script>
+    <script src="/demos.js"></script>
+  </body>
+</html>
