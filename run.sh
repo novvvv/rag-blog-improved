@@ -122,11 +122,11 @@ for model in exaone3.5:2.4b bge-m3; do
 done
 mkdir -p logs
 
-# ── 1. 게시글 DB (비어 있으면 더미 글 29개 넣기) ─────────────
+# ── 1. 게시글 DB (비어 있으면 blog/src/my_posts.php 의 글 되살리기) ─────────────
 posts=$(php -r 'require "blog/src/app.php"; echo db()->query("SELECT COUNT(*) FROM posts")->fetchColumn();')
 if [ "$posts" = "0" ]; then
-  say "게시글 DB가 비어 있어서 더미 글을 넣습니다"
-  php blog/bin/seed.php
+  say "게시글 DB가 비어 있어서 저장해 둔 글을 되살립니다"
+  php blog/bin/restore-posts.php
   SYNC=1
 fi
 
