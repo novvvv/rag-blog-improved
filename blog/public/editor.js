@@ -235,8 +235,6 @@ toolbar.addEventListener("click", (event) => {
     insertLink();
   } else if (cmd === "hr") {
     document.execCommand("insertHorizontalRule");
-  } else if (cmd === "highlight") {
-    toggleHighlight();
   } else {
     document.execCommand(cmd);
   }
@@ -265,112 +263,6 @@ function insertLink() {
   }
 }
 
-// ── 형광펜: 고른 글자를 <mark>로 감싼다 (저장은 ==글자==). 이미 칠한 곳에서 누르면 지운다 ──
-// 굵게 · 여러 문단에 걸친 선택도 되도록, 선택 안의 글자 조각마다 따로 감싼다
-function toggleHighlight() {
-  const selection = getSelection();
-  if (!selection.rangeCount) return;
-  const range = selection.getRangeAt(0);
-  if (!editor.contains(range.commonAncestorContainer)) return;
-  const pieces = textPiecesIn(range);
-  const marks = marksAround(range);
-  if (marks.length && pieces.every(({ node }) => node.parentElement.closest("mark"))) {
-    marks.forEach((mark) => mark.replaceWith(...mark.childNodes)); // 전부 칠해져 있으면 지우기
-  } else {
-    const painted = pieces.map(paint).filter(Boolean);
-    if (!painted.length) return;
-    liftMarks();
-    mergeMarks();
-    const kept = painted.filter((mark) => mark.isConnected);
-    const after = document.createRange();
-    after.setStartBefore(kept[0]);
-    after.setEndAfter(kept.at(-1));
-    selection.removeAllRanges();
-    selection.addRange(after);
-  }
-  editor.normalize();
-  markDirty();
-  updateToolbar();
-}
-
-// 선택 안의 글자 조각들: [글자 노드, 시작, 끝]. 바꾸기 전에 모두 계산해 둔다 (자르면 위치가 바뀌므로)
-function textPiecesIn(range) {
-  const root = range.commonAncestorContainer.nodeType === Node.TEXT_NODE ? range.commonAncestorContainer.parentNode : range.commonAncestorContainer;
-  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
-  const pieces = [];
-  while (walker.nextNode()) {
-    const node = walker.currentNode;
-    if (!range.intersectsNode(node) || node.parentElement.closest("figure")) continue;
-    const start = node === range.startContainer ? range.startOffset : 0;
-    const end = node === range.endContainer ? range.endOffset : node.length;
-    if (end > start && node.nodeValue.slice(start, end).trim()) pieces.push({ node, start, end });
-  }
-  return pieces;
-}
-
-function paint({ node, start, end }) {
-  if (node.parentElement.closest("mark")) return null;
-  if (end < node.length) node.splitText(end);
-  const target = start > 0 ? node.splitText(start) : node;
-  const mark = document.createElement("mark");
-  target.replaceWith(mark);
-  mark.append(target);
-  return mark;
-}
-
-function marksAround(range) {
-  const found = new Set();
-  for (const node of [range.startContainer, range.endContainer]) {
-    const mark = (node.nodeType === Node.TEXT_NODE ? node.parentElement : node)?.closest("mark");
-    if (mark && editor.contains(mark)) found.add(mark);
-  }
-  editor.querySelectorAll("mark").forEach((mark) => { if (range.intersectsNode(mark)) found.add(mark); });
-  return [...found];
-}
-
-// 굵게 · 수식 같은 글자 꾸밈을 통째로 칠했으면 <b><mark>…</mark></b> → <mark><b>…</b></mark> 로 바꿔,
-// 앞뒤 형광펜과 이어 붙을 수 있게 한다 (안 그러면 칠한 띠가 꾸밈 경계마다 끊긴다)
-const INLINE_TAGS = new Set(["B", "STRONG", "I", "EM", "U", "S", "STRIKE", "DEL", "A", "SPAN"]);
-function liftMarks() {
-  let moved = true;
-  while (moved) {
-    moved = false;
-    editor.querySelectorAll("mark").forEach((mark) => {
-      const parent = mark.parentElement;
-      if (!parent || !INLINE_TAGS.has(parent.tagName) || !editor.contains(parent)) return;
-      const others = [...parent.childNodes].filter((node) => node !== mark && !(node.nodeType === Node.TEXT_NODE && !node.nodeValue.trim()));
-      if (others.length) return;
-      parent.replaceWith(mark);
-      parent.replaceChildren(...mark.childNodes);
-      mark.append(parent);
-      moved = true;
-    });
-  }
-}
-
-// 나란히 붙은 <mark> 둘은 하나로 (사이에 공백 글자만 있으면 그 공백까지 넣어서) (저장할 때 ==가====나== 처럼 쪼개지지 않게)
-function mergeMarks() {
-  editor.querySelectorAll("mark").forEach((mark) => {
-    let before = mark.previousSibling;
-    const gap = before?.nodeType === Node.TEXT_NODE && !before.nodeValue.trim() ? before : null;
-    if (gap) before = gap.previousSibling;
-    if (before?.nodeName !== "MARK") return;
-    if (gap) before.append(gap);
-    before.append(...mark.childNodes);
-    mark.remove();
-  });
-}
-
-// 형광펜 버튼 눌림 표시: 고른 글자가 모두 칠해져 있거나, 커서가 칠한 곳 안에 있을 때
-function caretInMark() {
-  const selection = getSelection();
-  if (!selection.rangeCount || !editor.contains(selection.anchorNode)) return false;
-  const pieces = textPiecesIn(selection.getRangeAt(0));
-  if (pieces.length) return pieces.every(({ node }) => node.parentElement.closest("mark"));
-  const node = selection.anchorNode;
-  return Boolean((node.nodeType === Node.TEXT_NODE ? node.parentElement : node)?.closest("mark"));
-}
-
 function closestBlock() {
   const selection = getSelection();
   if (!selection.rangeCount) return null;
@@ -387,7 +279,6 @@ function updateToolbar() {
     toolbar.querySelector(`[data-cmd="${cmd}"]`).setAttribute("aria-pressed", String(document.queryCommandState(cmd)));
   }
   toolbar.querySelector('[data-cmd="quote"]').setAttribute("aria-pressed", String(Boolean(block.closest("blockquote"))));
-  toolbar.querySelector('[data-cmd="highlight"]').setAttribute("aria-pressed", String(caretInMark()));
   const heading = block.closest("h2, h3");
   $("#block-format").value = heading ? heading.tagName.toLowerCase() : "p";
 }
@@ -565,7 +456,6 @@ function inlineNode(node) {
     case "I": case "EM": return wrap("*", inner);
     case "U": return wrap("++", inner);
     case "S": case "STRIKE": case "DEL": return wrap("~~", inner);
-    case "MARK": return wrap("==", inner);
     case "A": {
       const href = node.getAttribute("href") || "";
       return /^https?:\/\/[^\s()<>]+$/.test(href) && inner.trim() ? `[${inner.replace(/\n/g, " ")}](${href})` : inner;
@@ -583,7 +473,7 @@ function wrap(mark, text) {
 }
 
 function escapeText(text) {
-  return text.replace(/ /g, " ").replace(/[​﻿]/g, "").replace(/([\\*~+=[\]])/g, "\\$1");
+  return text.replace(/ /g, " ").replace(/[​﻿]/g, "").replace(/([\\*~+[\]])/g, "\\$1");
 }
 
 // 줄 맨 앞이 블록 기호처럼 보이면 \ 를 붙여 글자로 남긴다 ("- 이건 목록이 아님" 처럼 쓴 경우)
@@ -663,10 +553,6 @@ document.addEventListener("keydown", (event) => {
   if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === "s") {
     event.preventDefault();
     saveDraft(false);
-  }
-  if ((event.metaKey || event.ctrlKey) && event.shiftKey && event.key.toLowerCase() === "h" && editor.contains(document.activeElement)) {
-    event.preventDefault();
-    toggleHighlight();
   }
 });
 

@@ -5,7 +5,7 @@
 // → 무엇이 저장돼 있든 정해진 태그 말고는 HTML이 나갈 수 없다. 규칙은 blog/README.md의 '본문 형식'.
 //
 // 블록 (한 줄 단위)              인라인 (문장 안)
-//   ## 제목 / ### 작은 제목        **굵게**  *기울임*  ++밑줄++  ~~취소선~~  ==형광펜==
+//   ## 제목 / ### 작은 제목        **굵게**  *기울임*  ++밑줄++  ~~취소선~~
 //   > 인용                         [글자](https://주소)   (http, https만)
 //   - 글머리 목록 / 1. 번호 목록    \*  처럼 앞에 \ 를 붙이면 기호를 글자로 쓴다
 //   ---  구분선
@@ -125,6 +125,7 @@ function render_body(string $text): string
 
 // 문장 안 꾸밈. 순서가 중요하다: ① \기호 를 자리표시로 빼 둠 → ② 수식을 자리표시로 → ③ 전부 h() → ④ 링크를 자리표시로
 // → ⑤ 굵게 등 → ⑥ 되돌림
+// (\= 도 글자로 되돌린다: 형광펜 기능이 있던 동안 편집기가 = 를 \= 로 저장했다)
 function render_inline(string $text): string
 {
     $escaped = [];
@@ -176,7 +177,6 @@ function format_inline(string $text): string
     $text = preg_replace('/\*\*(?=\S)(.+?)(?<=\S)\*\*/su', '<strong>$1</strong>', $text);
     $text = preg_replace('/\+\+(?=\S)(.+?)(?<=\S)\+\+/su', '<u>$1</u>', $text);
     $text = preg_replace('/~~(?=\S)(.+?)(?<=\S)~~/su', '<s>$1</s>', $text);
-    $text = preg_replace('/==(?=\S)(.+?)(?<=\S)==/su', '<mark>$1</mark>', $text);
     return preg_replace('/(?<![*\w])\*(?=\S)(.+?)(?<=\S)\*(?![*\w])/su', '<em>$1</em>', $text);
 }
 
@@ -197,7 +197,7 @@ function plain_text(string $text): string
     }
     $text = implode("\n", $lines);
     $text = preg_replace('/\[([^\]\n]+)\]\(https?:\/\/[^\s()<>]+\)/', '$1', $text);
-    $text = preg_replace(['/\*\*(?=\S)(.+?)(?<=\S)\*\*/su', '/\+\+(?=\S)(.+?)(?<=\S)\+\+/su', '/~~(?=\S)(.+?)(?<=\S)~~/su', '/==(?=\S)(.+?)(?<=\S)==/su', '/(?<![*\w])\*(?=\S)(.+?)(?<=\S)\*(?![*\w])/su'], '$1', $text);
+    $text = preg_replace(['/\*\*(?=\S)(.+?)(?<=\S)\*\*/su', '/\+\+(?=\S)(.+?)(?<=\S)\+\+/su', '/~~(?=\S)(.+?)(?<=\S)~~/su', '/(?<![*\w])\*(?=\S)(.+?)(?<=\S)\*(?![*\w])/su'], '$1', $text);
     $text = preg_replace('/\\\\([\\\\*~+=\[\]])/', '$1', $text);
     return trim(preg_replace("/\n{3,}/", "\n\n", $text));
 }
