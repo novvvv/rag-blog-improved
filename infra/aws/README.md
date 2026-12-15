@@ -7,6 +7,7 @@
 | `retrain.asl.json` | Step Functions 상태 머신. `${PipelineControlArn}`, `${PipelineTrainArn}`을 바꿔 씀 | JSON 형식, 상태 연결 |
 | `iam/*.json` | 역할별 정책. `${AccountId}`를 바꿔 씀 | JSON 형식 |
 | `docker/detector.Dockerfile` | 탐지 API 이미지 | 빌드 확인 전 |
+| `docker/blog.Dockerfile`, `docker/Caddyfile`, `deploy.sh` | **블로그만 EC2에 올리는 실제 배포** (위 설계와 별개). [DEPLOY.md](DEPLOY.md) | 로컬에서 빌드·실행·DB 옮기기·로그인 확인 |
 
 ## 로컬 구현과의 대응
 

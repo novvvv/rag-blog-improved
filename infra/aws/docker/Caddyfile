@@ -1,0 +1,29 @@
+# 블로그 웹서버 설정. DOMAIN(compose.yaml)으로 사이트를 열고, Let's Encrypt 인증서를 자동으로 받는다.
+# DOMAIN이 없으면 localhost (내 컴퓨터에서 시험: https://localhost, 자체 인증서라 브라우저 경고가 뜬다)
+{
+	frankenphp
+}
+
+{$DOMAIN:localhost} {
+	root * /app/blog/public
+	encode zstd gzip
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	# 올린 사진은 이름이 내용마다 달라(32자리 16진수) 오래 캐시해도 된다
+	@uploads path /uploads/*
+	header @uploads Cache-Control "public, max-age=31536000, immutable"
+
+	# 있는 파일(css, js, 사진)은 그대로, 나머지 주소는 전부 index.php로
+	php_server
+}
+
+# www.도메인 → 도메인 으로 옮긴다
+www.{$DOMAIN:localhost} {
+	redir https://{$DOMAIN:localhost}{uri} permanent
+}

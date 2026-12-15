@@ -1,0 +1,36 @@
+# 블로그 배포 (챗봇 없이 블로그만). 자세한 순서: infra/aws/DEPLOY.md
+#
+#   1. 저장소 맨 위 .env 에 적는다 (git에 올라가지 않음)
+#        DOMAIN=doildev.com
+#        BLOG_ADMIN_PASSWORD=...
+#   2. docker compose up -d --build
+#
+# 80·443 포트를 열고, DOMAIN이 이 서버 IP를 가리키면 HTTPS 인증서를 자동으로 받는다.
+# 서버에 이미 80·443을 쓰는 웹서버가 있으면 compose.behind-proxy.yaml을 겹쳐 쓴다.
+services:
+  blog:
+    image: doildev-blog:latest
+    build:
+      context: .
+      dockerfile: infra/aws/docker/blog.Dockerfile
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"   # HTTP/3
+    environment:
+      DOMAIN: ${DOMAIN:-localhost}
+      BLOG_ADMIN_PASSWORD: ${BLOG_ADMIN_PASSWORD:-}
+      CHAT: "0"       # RAG 서버가 없으니 챗봇 메뉴와 주소를 끈다
+      RAG_SYNC: "0"   # 글을 발행해도 RAG 서버로 보내지 않는다
+    volumes:
+      - blog-storage:/app/blog/storage           # 글 DB, 로그인 세션
+      - blog-uploads:/app/blog/public/uploads    # 글쓰기로 올린 사진
+      - caddy-data:/data                         # HTTPS 인증서 (지우면 다시 받는다, 너무 자주는 발급 제한)
+      - caddy-config:/config
+
+volumes:
+  blog-storage:
+  blog-uploads:
+  caddy-data:
+  caddy-config:

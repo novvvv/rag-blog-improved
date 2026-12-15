@@ -1,0 +1,27 @@
+# 다른 웹서버(이미 80·443을 쓰는 Caddy 등) 뒤에 블로그를 둘 때의 설정 (compose.behind-proxy.yaml이 고른다).
+# HTTPS와 인증서는 앞의 웹서버가 맡고, 이 컨테이너는 같은 Docker 네트워크 안에서 HTTP :80만 받는다.
+# 앞 웹서버에 넣을 블록: infra/aws/docker/proxy-site.caddy
+{
+	frankenphp
+	auto_https off
+}
+
+:80 {
+	root * /app/blog/public
+
+	header {
+		X-Content-Type-Options nosniff
+		Referrer-Policy strict-origin-when-cross-origin
+		Strict-Transport-Security "max-age=31536000"
+		-Server
+	}
+
+	@uploads path /uploads/*
+	header @uploads Cache-Control "public, max-age=31536000, immutable"
+
+	# 바깥에서는 늘 HTTPS로만 들어오므로 PHP에 HTTPS라고 알려 로그인 쿠키에 Secure를 붙인다
+	# (이 컨테이너는 포트를 열지 않아 앞 웹서버를 거치지 않고는 닿을 수 없다)
+	php_server {
+		env HTTPS on
+	}
+}

@@ -77,6 +77,15 @@ detector/.venv/bin/python -m unittest discover -s mlops -t .
 blog/tests/api_test.sh
 ```
 
+## 배포 (AWS, 블로그만)
+
+글쓰기까지 되는 블로그를 EC2 한 대에 Docker로 올립니다 (챗봇 없음). 순서: [infra/aws/DEPLOY.md](infra/aws/DEPLOY.md)
+
+```bash
+HOST=ubuntu@<고정 IP> KEY=~/.ssh/doildev.pem infra/aws/deploy.sh --with-db   # 처음 (이 컴퓨터의 글 DB도 옮김)
+HOST=ubuntu@<고정 IP> KEY=~/.ssh/doildev.pem infra/aws/deploy.sh             # 이후 코드 갱신
+```
+
 ## 배포 (Vercel)
 
 `site/` 의 정적 블로그가 배포됩니다: https://doil-blog.vercel.app

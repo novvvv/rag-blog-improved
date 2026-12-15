@@ -1,0 +1,18 @@
+# compose.yaml에 겹쳐 쓰는 설정: 서버에 이미 80·443을 쓰는 웹서버(Caddy)가 있을 때.
+# 블로그는 포트를 열지 않고 그 웹서버의 Docker 네트워크(PROXY_NETWORK)에 'doildev-blog'라는 이름으로 붙는다.
+# 쓰는 법: 서버의 .env에  COMPOSE_FILE=compose.yaml:compose.behind-proxy.yaml  과  PROXY_NETWORK=<네트워크 이름>
+#          (infra/aws/deploy.sh에 PROXY_NETWORK=... 를 주면 알아서 적는다)
+services:
+  blog:
+    ports: !reset []
+    environment:
+      CADDYFILE: /etc/frankenphp/Caddyfile.behind-proxy
+      TRUST_PROXY: "1"   # 방문객 IP를 앞 웹서버가 붙인 X-Forwarded-For에서 읽는다 (로그인 잠금이 IP별로 동작하게)
+    networks:
+      proxy:
+        aliases: [doildev-blog]
+
+networks:
+  proxy:
+    external: true
+    name: ${PROXY_NETWORK:?PROXY_NETWORK에 앞 웹서버의 Docker 네트워크 이름을 적으세요}

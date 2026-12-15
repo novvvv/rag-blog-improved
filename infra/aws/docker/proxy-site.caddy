@@ -1,0 +1,11 @@
+# 앞 웹서버(Caddy)의 Caddyfile 맨 아래에 덧붙이는 블록. 블로그 컨테이너를 같은 Docker 네트워크에 붙였을 때 (compose.behind-proxy.yaml)
+# 덧붙이기는 `>>` 로 하고 caddy reload. 파일을 바꿔치기했다면 docker restart <caddy 컨테이너> (restart 전에 컨테이너 쪽 파일과 diff: infra/aws/DEPLOY.md)
+
+doildev.com {
+	encode zstd gzip
+	reverse_proxy doildev-blog:80
+}
+
+www.doildev.com {
+	redir https://doildev.com{uri} permanent
+}

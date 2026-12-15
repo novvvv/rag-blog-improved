@@ -1,0 +1,11 @@
+# 이미지에 넣는 것은 블로그 코드와 배포 설정뿐 (blog.Dockerfile)
+*
+!blog/bin/
+!blog/src/
+!blog/public/
+!infra/aws/docker/Caddyfile
+!infra/aws/docker/Caddyfile.behind-proxy
+!infra/aws/docker/blog-start.sh
+
+# 각자 컴퓨터의 글 DB·세션·올린 사진은 넣지 않는다 (서버에서는 볼륨에 따로 쌓인다)
+blog/public/uploads/
