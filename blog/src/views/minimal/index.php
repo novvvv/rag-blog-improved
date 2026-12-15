@@ -1,6 +1,6 @@
 <?php
 /* 글 목록 (잡지의 'About' 지면처럼):
-   큰 제목 → 가운데 짧은 소개 → 두 단 양쪽 맞춤 소개글 → 작은 사진과 최근 글 → 카테고리 → 두 단 달별 글 목록.
+   큰 제목 → 가운데 짧은 소개 → 두 단 양쪽 맞춤 소개글 → 카테고리 → 두 단 달별 글 목록.
    ?category= 나 ?month= 로 좁혀 들어오면 소개글 없이 제목과 목록만 */
 $items = array_merge(...array_values($sections));
 usort($items, fn($a, $b) => [$b['created_at'], $b['id']] <=> [$a['created_at'], $a['id']]);
@@ -8,26 +8,21 @@ $months = [];
 foreach ($items as $item) {
     $months[substr($item['created_at'], 0, 7)][] = $item;
 }
-$latest = $items[0] ?? null;
 $heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['category']) ? category_name($filter['category']) : (isset($filter['month']) ? format_month($filter['month']) : null));
 ?>
 <h1 class="title"><?= $heading ? h($heading) : 'doildev' ?></h1>
 <?php if (!$heading) require __DIR__ . '/_nav.php' ?>
 
 <?php if ($heading): ?>
-  <p class="intro">글 <?= count($items) ?>개<br><a href="/">처음으로</a></p>
+  <p class="intro"><?= sprintf(t('글 %d개'), count($items)) ?><br><a href="/"><?= t('처음으로') ?></a></p>
 <?php else: ?>
   <p class="intro">
-    A<br>
-    backend<br>
-    개발자 <em>doil</em>의<br>
-    공부 노트.
+    <?= INTRO_HTML[lang()]['tagline'] ?>
   </p>
 
   <div class="prose about">
     <div class="about-left">
-      <p>안녕하세요, 백엔드 엔지니어 doil의 블로그입니다. AI가 순식간에 정답을 내놓는 시대에 기술 블로그가 어떤 의미가 있을지 고민할 때도 있지만, 그래서 <mark>더욱 사람이 직접 부딪히고 고민한 기록의 가치를 믿습니다.</mark> 남의 답이나 AI의 요약을 그대로 옮기기보다, 원리를 납득하고 제 언어로 다시 풀어낸 글을 지향하며 CS 개념부터 트러블슈팅, 다양한 프로젝트 경험을 정리하고 있습니다.</p>
-      <p>2021년부터 운영해 온 기존 블로그 <a href="https://novlog.tistory.com/" target="_blank" rel="noopener">nov.Zip</a>과는 별개로, 이 공간에는 글을 기반으로 답해주는 RAG 챗봇과 필터링 기능 등 새로운 시도들도 함께 녹여내고 있습니다. 구현된 기능의 소스 코드는 <a href="https://github.com/novvvv" target="_blank" rel="noopener">GitHub</a>에서 확인하실 수 있습니다.</p>
+      <?php foreach (INTRO_HTML[lang()]['about'] as $paragraph): ?><p><?= $paragraph ?></p><?php endforeach /* 소개글은 src/i18n.php */ ?>
     </div>
     <div class="about-awards about-papers">
       <h2>Papers</h2>
@@ -47,29 +42,12 @@ $heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['catego
     </div>
   </div>
   </div>
-
-  <?php if ($latest): ?>
-    <a class="feature" href="/posts/<?= $latest['id'] ?>">
-      <?php $features = array_map('basename', glob(ROOT . '/public/feature_*.{png,jpg,jpeg,webp}', GLOB_BRACE) ?: []);
-      natsort($features);
-      /* 메인 대표 사진: public/feature_*.png 를 이름 순서대로 나란히 (feature_1_…, feature_2_…). 하나도 없으면 최근 글의 사진 */ ?>
-      <?php if ($features): ?>
-        <div class="photo-pair">
-          <?php foreach ($features as $f): [$w, $hgt] = getimagesize(ROOT . "/public/$f"); ?>
-            <figure class="photo photo-feature<?= str_contains($f, 'record') ? ' photo-record' : '' ?>"><img src="/<?= $f ?>?v=<?= filemtime(ROOT . "/public/$f") ?>" alt="" width="<?= $w ?>" height="<?= $hgt ?>"></figure>
-          <?php endforeach ?>
-        </div>
-      <?php else: $photo = ['post' => $latest]; require __DIR__ . '/_photo.php'; endif ?>
-      <span class="caption-title">Notes <em>of</em> doil—</span>
-      <span class="caption"><?= h($latest['title']) ?><br><em><?= h(category_name($latest['page'])) ?></em> · <?= format_date($latest['created_at']) ?></span>
-    </a>
-  <?php endif ?>
 <?php endif ?>
 
-<nav class="filter" aria-label="카테고리">
-  <a href="/"<?= !$filter ? ' aria-current="page"' : '' ?>>전체</a>
+<nav class="filter" aria-label="<?= t('카테고리') ?>">
+  <a href="/"<?= !$filter ? ' aria-current="page"' : '' ?>><?= t('전체') ?></a>
   <?php foreach (CATEGORY_NAMES as $page => $name): ?>
-    <a href="/?category=<?= $page ?>"<?= ($filter['category'] ?? null) === $page ? ' aria-current="page"' : '' ?>><?= h($name) ?></a>
+    <a href="/?category=<?= $page ?>"<?= isset(CATEGORY_PARENTS[$page]) ? ' class="sub"' : '' ?><?= ($filter['category'] ?? null) === $page ? ' aria-current="page"' : '' ?>><?= h(t($name)) ?></a>
   <?php endforeach ?>
 </nav>
 
@@ -87,5 +65,5 @@ $heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['catego
 </div>
 
 <?php if (!$items): ?>
-  <p class="intro">아직 글이 없어요.</p>
+  <p class="intro"><?= t('아직 글이 없어요.') ?></p>
 <?php endif ?>

@@ -437,3 +437,9 @@ details li { padding-left: 12px; border-left: 1px solid var(--phosphor-dim); }
   * { animation: none !important; }
   .btn:active { transform: none; }
 }
+
+/* 후리가나 ({漢字|かんじ}): 읽는 법이 한자보다 길어도 한자 사이를 벌리지 않고 가운데에 둔다 */
+ruby { ruby-align: center; }
+rt { font-size: 0.5em; line-height: 1; letter-spacing: 0; font-weight: 400; font-style: normal; }
+rt { position: relative; top: -0.3em; font-family: system-ui, sans-serif; } /* 픽셀 글꼴은 작게 쓰면 읽기 어렵고, 글자 윗부분이 높아 위로 조금 띄운다 */
+.prose :is(p, li, h2, h3):has(ruby) { line-height: 2.1; }

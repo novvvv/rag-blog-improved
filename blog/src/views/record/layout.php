@@ -23,7 +23,7 @@
         <a class="logo" href="/">N/D</a>
         <nav class="nav" aria-label="메뉴">
           <a href="/"<?= $current === 'posts' ? ' aria-current="page"' : '' ?>>글</a>
-          <a href="/chat"<?= $current === 'chat' ? ' aria-current="page"' : '' ?>>챗봇</a>
+          <?php if (chat_enabled()): ?><a href="/chat"<?= $current === 'chat' ? ' aria-current="page"' : '' ?>>챗봇</a><?php endif ?>
           <?php if (is_admin()): ?><a href="/write">글쓰기</a><a href="/manage">관리</a><?php endif ?>
           <?php if (!is_admin() && writing_enabled()): ?><a href="/login">운영진</a><?php endif ?>
         </nav>

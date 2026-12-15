@@ -90,6 +90,18 @@ check "운영진에게는 보임" 200 "$(status -b "$JAR" "$B/posts/$PRIVATE")"
 check "비공개 표시" yes "$(contains '비공개 글')"
 check "목록에는 안 나옴" no "$(status "$B/" >/dev/null; contains '비공개 시험')"
 
+echo "언어판 (한국어판·일본어판은 글이 따로)"
+check "없는 언어 → 400" 400 "$(api POST /api/posts '{"title":"t","body":"b","lang":"en"}')"
+check "일본어 글 발행 → 201" 201 "$(api POST /api/posts '{"title":"日本語の試験","body":"本文です","category":"infra","lang":"ja"}')"
+JA=$(json "d['id']")
+check "글의 언어" ja "$(json "d['lang']")"
+check "한국어판 목록에는 안 나옴" no "$(status "$B/?category=study" >/dev/null; contains '日本語の試験')"
+check "일본어판 목록에 나옴" yes "$(status -b 'lang=ja' "$B/?category=study" >/dev/null; contains '日本語の試験')"
+check "일본어판 목록에 한국어 글은 없음" no "$(status -b 'lang=ja' "$B/" >/dev/null; contains '시험 글')"
+check "한국어판에서 주소로 바로 열면 보임" 200 "$(status "$B/posts/$JA")"
+check "그 글은 일본어로 표시" yes "$(contains '<article lang="ja"')"
+check "API로 삭제 → 204" 204 "$(api DELETE "/api/posts/$JA")"
+
 echo "삭제"
 check "CSRF 없이 삭제 폼 → 403" 403 "$(status -b "$JAR" -X POST "$B/posts/$PRIVATE/delete")"
 check "API로 삭제 → 204" 204 "$(api DELETE "/api/posts/$DRAFT")"
@@ -100,6 +112,12 @@ check "폼으로 삭제 → 303" 303 "$(status -b "$JAR" -d "csrf=$CSRF" "$B/pos
 echo "로그아웃"
 check "로그아웃 → 303" 303 "$(status -b "$JAR" -c "$JAR" -d "csrf=$CSRF" "$B/logout")"
 check "로그아웃 뒤 API → 401" 401 "$(status -b "$JAR" "$B/api/drafts")"
+
+echo "비밀번호 대입 막기"
+for i in 1 2 3 4 5; do status -d password=wrong "$B/login" >/dev/null; done
+check "5번 틀린 뒤 → 429" 429 "$(status -d password=wrong "$B/login")"
+check "잠긴 동안은 맞는 비밀번호도 → 429" 429 "$(status -d password=test-password "$B/login")"
+check "잠김 안내" yes "$(contains '15분 뒤에')"
 
 echo
 echo "통과 $PASS, 실패 $FAIL"

@@ -4,7 +4,7 @@
 $postTags = post_tags((int) $post['id']);
 ?>
 <?php if ($postTags): ?>
-  <ul class="post-tags" aria-label="태그">
+  <ul class="post-tags" aria-label="<?= t('태그') ?>">
     <?php foreach ($postTags as $tag): ?>
       <li><a href="/?tag=<?= rawurlencode($tag) ?>">#<?= h($tag) ?></a></li>
     <?php endforeach ?>

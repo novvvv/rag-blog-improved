@@ -29,6 +29,7 @@ ob_start(); ?>
   <button type="button" data-cmd="insertOrderedList" title="번호 목록" aria-pressed="false">1. 목록</button>
   <span class="tool-sep" aria-hidden="true"></span>
   <button type="button" data-cmd="link" title="링크">링크</button>
+  <button type="button" data-cmd="ruby" title="후리가나: 한자를 고르고 누르면 위에 읽는 법을 답니다" lang="ja">ふりがな</button>
   <button type="button" data-cmd="hr" title="구분선">구분선</button>
   <button type="button" data-cmd="photo" title="사진 (끌어다 놓거나 붙여 넣어도 됩니다)">사진</button>
   <input type="file" id="photo-input" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden>
@@ -50,10 +51,17 @@ ob_start(); ?>
 
 <dialog id="publish-panel" class="panel" aria-labelledby="publish-title">
   <h2 id="publish-title">발행 설정</h2>
+  <fieldset class="field">
+    <legend>언어</legend>
+    <?php foreach (LANGS as $key => $name): ?>
+      <label class="radio"><input type="radio" name="lang" value="<?= h($key) ?>"> <?= h($name) ?></label>
+    <?php endforeach ?>
+    <p class="field-note">한국어판과 일본어판은 카테고리가 같고 글은 따로입니다. 고른 언어판 목록에만 나옵니다.</p>
+  </fieldset>
   <label class="field">
     <span>카테고리</span>
     <select id="category">
-      <?php foreach (CATEGORY_NAMES as $key => $name): ?><option value="<?= h($key) ?>"><?= h($name) ?></option><?php endforeach ?>
+      <?php foreach (array_keys(CATEGORY_NAMES) as $key): ?><option value="<?= h($key) ?>"><?= h(category_name($key)) ?></option><?php endforeach ?>
     </select>
   </label>
   <fieldset class="field">

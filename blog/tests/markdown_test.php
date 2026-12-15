@@ -42,6 +42,14 @@ check('\\= 는 글자 (편집기가 쓴 등호)', render_inline('a \\=\\= b, x\\
 check('== 는 이제 꾸밈이 아님 (형광펜 기능 뺌)', render_inline('==글자==') === '==글자==');
 check('수식 안 등호는 그대로', render_inline('$a \\= b$') === '<span class="math">$a = b$</span>');
 
+// ── 후리가나 ({漢字|かんじ}) ──
+check('후리가나', render_inline('{漢字|かんじ}を読む') === '<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を読む');
+check('후리가나 여러 개', substr_count(render_inline('{今日|きょう}は{天気|てんき}がいい'), '<ruby>') === 2);
+check('굵은 후리가나', render_inline('**{漢字|かんじ}**') === '<strong><ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby></strong>');
+check('\\{ 는 글자 (후리가나 아님)', render_inline('\\{a|b\\}') === '{a|b}');
+check('| 가 없으면 글자', render_inline('{漢字}') === '{漢字}');
+check('수식 안 중괄호는 그대로', render_inline('$\\frac{a|b}{c}$') === '<span class="math">$\\frac{a|b}{c}$</span>');
+
 // ── 수식 ($…$, $$…$$) ──  편집기는 \ 와 + 를 \\, \+ 로 저장한다 (public/editor.js의 escapeText)
 check('문장 안 수식', render_inline('결합식($w_0 \\+ w_1 x$)의') === '결합식(<span class="math">$w_0 + w_1 x$</span>)의');
 check('수식 안 \\ 는 원래 글자로', render_inline('$-\\\\infty$에서') === '<span class="math">$-\\infty$</span>에서');
@@ -69,10 +77,13 @@ $evil = [
     '$$<img src=x onerror=alert(1)>$$',
     '$x$<img src=x onerror=alert(1)>$y$',
     '$a" onmouseover="alert(1)$',
+    '{<script>alert(1)</script>|x}',
+    '{漢字|<img src=x onerror=alert(1)>}',
+    '{a" onclick="alert(1)|b}',
 ];
 // 결과 HTML을 실제로 파싱해서, 허용한 태그·속성만 있는지, 주소가 안전한지 본다 (글자로 찾으면 alt 안의 글자까지 잡는다)
 const ALLOWED = ['p' => [], 'br' => [], 'h2' => [], 'h3' => [], 'blockquote' => [], 'ul' => [], 'ol' => [], 'li' => [], 'hr' => [],
-    'figure' => ['class', 'data-demo'], 'figcaption' => [], 'span' => ['class'], 'img' => ['src', 'alt', 'loading'], 'strong' => [], 'em' => [], 'u' => [], 's' => [], 'a' => ['href', 'target', 'rel']];
+    'figure' => ['class', 'data-demo'], 'figcaption' => [], 'span' => ['class'], 'ruby' => [], 'rt' => [], 'rp' => [], 'img' => ['src', 'alt', 'loading'], 'strong' => [], 'em' => [], 'u' => [], 's' => [], 'a' => ['href', 'target', 'rel']];
 function unsafe_parts(string $html): array
 {
     $doc = new DOMDocument();
@@ -106,6 +117,7 @@ check('시험 도구가 위험한 HTML을 실제로 잡는지', unsafe_parts('<i
 // ── 글자만 (요약·챗봇용) ──
 check('글자만: 기호와 사진 줄을 뺌', plain_text("## 제목\n\n**굵게** [링크](https://a.com)\n\n![x](/uploads/0123456789abcdef0123456789abcdef.png)\n\n- 하나\n\n5 \\* 3") === "제목\n\n굵게 링크\n\n하나\n\n5 * 3");
 check('글자만: 움직이는 그림 줄을 뺌', plain_text("위\n\n::: linear-vs-logistic\n\n아래") === "위\n\n아래");
+check('글자만: 후리가나는 한자만', plain_text('{漢字|かんじ}を読む、\\{a|b\\}') === '漢字を読む、{a|b}');
 check('본문의 사진 경로', body_upload_paths("![](/uploads/0123456789abcdef0123456789abcdef.webp)\n\n![](https://x.com/a.jpg)") === ['/uploads/0123456789abcdef0123456789abcdef.webp']);
 
 echo $failed ? "\n{$failed}개 실패\n" : "\n모두 통과\n";

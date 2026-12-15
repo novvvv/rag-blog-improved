@@ -17,7 +17,7 @@
       <a class="logo" href="/"><span class="icon lock" aria-hidden="true"></span>님다 OS</a>
       <nav>
         <a href="/"<?= $current === 'posts' ? ' class="current"' : '' ?>>글</a>
-        <a href="/chat"<?= $current === 'chat' ? ' class="current"' : '' ?>>챗봇</a>
+        <?php if (chat_enabled()): ?><a href="/chat"<?= $current === 'chat' ? ' class="current"' : '' ?>>챗봇</a><?php endif ?>
         <?php if (is_admin()): ?><a href="/write">글쓰기</a><a href="/manage">관리</a><?php endif ?>
         <?php if (!is_admin() && writing_enabled()): ?><a href="/login">운영진</a><?php endif ?>
       </nav>

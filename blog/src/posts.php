@@ -33,6 +33,7 @@ function migrate(PDO $pdo): void
         'status' => "ALTER TABLE posts ADD COLUMN status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'draft'))",
         'visibility' => "ALTER TABLE posts ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'private'))",
         'updated_at' => 'ALTER TABLE posts ADD COLUMN updated_at TEXT',
+        'lang' => "ALTER TABLE posts ADD COLUMN lang TEXT NOT NULL DEFAULT 'ko' CHECK (lang IN ('ko', 'ja'))", // 글의 언어: 한국어판·일본어판 목록이 따로 (기존 글은 한국어)
     ];
     foreach ($add as $column => $sql) {
         if (!in_array($column, $columns, true)) {
@@ -107,6 +108,7 @@ function post_resource(array $post): array
         'body' => $post['body'],
         'html' => render_body($post['body']),
         'category' => $post['page'],
+        'lang' => $post['lang'],
         'visibility' => $post['visibility'],
         'status' => $post['status'],
         'tags' => post_tags((int) $post['id']),
@@ -152,6 +154,10 @@ function validate_post_input(mixed $input): array
     if (!is_string($category) || !isset(CATEGORY_NAMES[$category])) {
         throw new HttpError(400, '카테고리를 골라 주세요', 'category');
     }
+    $lang = $input['lang'] ?? 'ko';
+    if (!is_string($lang) || !isset(LANGS[$lang])) {
+        throw new HttpError(400, 'lang은 ko 또는 ja여야 합니다', 'lang');
+    }
     $visibility = $input['visibility'] ?? 'public';
     if (!is_string($visibility) || !isset(VISIBILITIES[$visibility])) {
         throw new HttpError(400, '공개 설정이 올바르지 않습니다', 'visibility');
@@ -183,6 +189,7 @@ function validate_post_input(mixed $input): array
         'title' => $title,
         'body' => $body,
         'page' => $category,
+        'lang' => $lang,
         'visibility' => $visibility,
         'status' => $status,
         'tags' => array_values($tags),
@@ -205,14 +212,14 @@ function save_post(?int $id, array $data): int
     try {
         $now = now();
         if ($before === null) {
-            $insert = $pdo->prepare('INSERT INTO posts (title, body, page, status, visibility, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?)');
-            $insert->execute([$data['title'], $data['body'], $data['page'], $data['status'], $data['visibility'], $now, $now]);
+            $insert = $pdo->prepare('INSERT INTO posts (title, body, page, lang, status, visibility, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)');
+            $insert->execute([$data['title'], $data['body'], $data['page'], $data['lang'], $data['status'], $data['visibility'], $now, $now]);
             $id = (int) $pdo->lastInsertId();
         } else {
             // 임시저장 글을 발행하는 순간을 작성일로 삼는다 (목록에서 새 글로 보이게)
             $createdAt = $before['status'] === 'draft' && $data['status'] === 'published' ? $now : $before['created_at'];
-            $update = $pdo->prepare('UPDATE posts SET title = ?, body = ?, page = ?, status = ?, visibility = ?, created_at = ?, updated_at = ? WHERE id = ?');
-            $update->execute([$data['title'], $data['body'], $data['page'], $data['status'], $data['visibility'], $createdAt, $now, $id]);
+            $update = $pdo->prepare('UPDATE posts SET title = ?, body = ?, page = ?, lang = ?, status = ?, visibility = ?, created_at = ?, updated_at = ? WHERE id = ?');
+            $update->execute([$data['title'], $data['body'], $data['page'], $data['lang'], $data['status'], $data['visibility'], $createdAt, $now, $id]);
         }
 
         // 태그: 이 글의 연결을 지우고 다시 단다. 이제 아무 글도 안 쓰는 태그는 지운다

@@ -14,20 +14,20 @@ $notes = [
   <form method="post" action="/settings" class="settings-form">
     <input type="hidden" name="back" value="<?= h($back) ?>">
     <div class="settings-head">
-      <h2 id="settings-title">설정</h2>
-      <button type="button" class="settings-close" data-close aria-label="닫기">×</button>
+      <h2 id="settings-title"><?= t('설정') ?></h2>
+      <button type="button" class="settings-close" data-close aria-label="<?= t('닫기') ?>">×</button>
     </div>
     <div class="settings-body">
       <?php foreach (['design' => [DESIGNS, $design, '디자인'], 'theme' => [THEMES, $theme, '테마']] as $name => [$choices, $chosen, $legend]): ?>
         <fieldset class="choice">
-          <legend><?= $legend ?></legend>
+          <legend><?= t($legend) ?></legend>
           <div class="options">
             <?php foreach ($choices as $value => $label): ?>
               <label class="option">
                 <input type="radio" name="<?= $name ?>" value="<?= $value ?>"<?= $value === $chosen ? ' checked' : '' ?>>
                 <span class="preview preview-<?= $value ?>" aria-hidden="true"><i></i><i></i><i></i></span>
-                <span class="option-name"><?= $label ?></span>
-                <span class="option-note"><?= $notes[$value] ?></span>
+                <span class="option-name"><?= t($label) ?></span>
+                <span class="option-note"><?= t($notes[$value]) ?></span>
               </label>
             <?php endforeach ?>
           </div>
@@ -35,8 +35,8 @@ $notes = [
       <?php endforeach ?>
     </div>
     <div class="settings-foot">
-      <button type="button" class="btn" data-close>닫기</button>
-      <button class="btn primary">저장</button>
+      <button type="button" class="btn" data-close><?= t('닫기') ?></button>
+      <button class="btn primary"><?= t('저장') ?></button>
     </div>
   </form>
 </dialog>

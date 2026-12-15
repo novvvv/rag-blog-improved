@@ -440,3 +440,7 @@ details li { padding-left: 12px; line-height: 1.7; border-left: 1px solid var(--
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* 후리가나 ({漢字|かんじ}): 읽는 법이 한자보다 길어도 한자 사이를 벌리지 않고 가운데에 둔다 */
+ruby { ruby-align: center; }
+rt { font-size: 0.5em; line-height: 1; letter-spacing: 0; font-weight: 400; font-style: normal; }

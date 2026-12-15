@@ -5,7 +5,7 @@
     <div>
       <h2>님다는 같이 만드는 동아리입니다</h2>
       <p class="soft">2019년에 만들어진 교내 개발 동아리입니다. 웹 개발, 알고리즘, 보안 세 분야를 함께 공부하고, 한 학기에 한 번 해커톤을 엽니다.</p>
-      <a class="btn" href="/chat">챗봇에게 물어보기 ↗</a>
+      <?php if (chat_enabled()): ?><a class="btn" href="/chat">챗봇에게 물어보기 ↗</a><?php endif ?>
     </div>
     <dl class="credits">
       <div><dt>정기 모임</dt><dd>매주 수요일 19:00</dd></div>

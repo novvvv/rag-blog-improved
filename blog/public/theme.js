@@ -12,9 +12,10 @@ function saveCookie(name, value) {
 function applyTheme(theme) {
   root.dataset.theme = theme;
   saveCookie("theme", theme);
-  const next = theme === "dark" ? "라이트" : "다크";
+  // 버튼 글자는 화면 언어를 따른다 (미니멀의 data-light · data-dark · data-label, 없으면 한국어)
+  const next = theme === "dark" ? (themeButton.dataset.light || "라이트") : (themeButton.dataset.dark || "다크");
   themeButton.textContent = next;
-  themeButton.setAttribute("aria-label", `${next} 모드로 바꾸기`);
+  themeButton.setAttribute("aria-label", (themeButton.dataset.label || "%s 모드로 바꾸기").replace("%s", next));
   const radio = dialog.querySelector(`input[name="theme"][value="${theme}"]`);
   if (radio) radio.checked = true;
 }

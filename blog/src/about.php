@@ -3,6 +3,7 @@
 
 const ABOUT_ME = [
     'awards' => [                                // 수상 이력: [연도, 대회, 상]
+        ['2026', 'SW Convergence Capstone Design Competition', 'Excellence Award · Kongju National University'],
         ['2026', 'DigiMan Hackathon 2026', 'Excellence Award (2nd Place)'],
         ['2026', 'BUSAN DIVE 2026', '3rd Place · Jim Carry Sponsor Award'],
         ['2026', 'Chungnam IT KotH Hacking Hackathon', 'Excellence Award'],

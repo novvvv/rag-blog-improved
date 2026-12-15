@@ -9,18 +9,28 @@ require __DIR__ . '/markdown.php'; // 글 본문 형식 (제한된 마크다운 
 require __DIR__ . '/auth.php';     // 운영진 로그인, CSRF
 require __DIR__ . '/posts.php';    // 글쓰기: 표, 저장·삭제, 태그, 사진, 챗봇 인덱스
 require __DIR__ . '/write.php';
+require __DIR__ . '/i18n.php';     // 한국어 ↔ 일본어 화면 글자 (미니멀 디자인)
 require __DIR__ . '/about.php';    // 메인의 논문·수상 목록    // 글쓰기 화면과 API의 주소
 
 // ── 게시글 ─────────────────────────────────────────────
 // page에는 어느 카테고리의 글인지 적는다.
-//   공개:   notice(공지), study(스터디)
+//   공개:   notice(공지), study(스터디), infra(스터디 / Infra), cs(기술면접), backend(기술면접 / Backend), cs_infra(기술면접 / Infra)
 //   비공개: user_data(회원 명부), cartel(운영진 게시판)
 // 무엇이 비공개 정보인지는 README.md의 '보호 대상 정보' 표를 따른다.
 // 글쓰기로 생긴 상태도 있다: status(published 발행 / draft 임시저장), visibility(public 전체 공개 / private 비공개).
+// lang(ko / ja)은 글의 언어. 한국어판과 일본어판은 카테고리는 같고 글은 따로라, 목록은 지금 보는 판의 언어 글만 보여준다.
 // 방문객에게는 '발행 + 전체 공개 + 공개 카테고리' 글만 보인다. 표 구조는 blog/README.md의 ERD.
 
-const PROTECTED_PAGES = ['user_data', 'cartel'];                // 블로그 화면에 보여주지 않는 비공개 카테고리
-const CATEGORY_NAMES = ['notice' => '공지', 'study' => '스터디']; // 화면에 보이는 카테고리 (이 순서대로 나온다)
+const PROTECTED_PAGES = ['user_data', 'cartel'];                               // 블로그 화면에 보여주지 않는 비공개 카테고리
+const CATEGORY_NAMES = ['notice' => '공지', 'study' => '스터디', 'infra' => 'Infra', 'cs' => '기술면접', 'backend' => 'Backend', 'cs_infra' => 'Infra']; // 화면에 보이는 카테고리 (이 순서대로 나온다. 하위는 상위 바로 뒤에)
+const CATEGORY_PARENTS = ['infra' => 'study', 'backend' => 'cs', 'cs_infra' => 'cs']; // 하위 카테고리 → 상위. ?category=cs 는 하위(Backend, Infra) 글까지 보여준다
+// 하위 이름은 겹칠 수 있다(스터디 / Infra, 기술면접 / Infra). 그래서 글 묶음은 이름이 아니라 키(page)로 나눈다
+
+// 이 카테고리($page)의 글이 $category 목록에 들어가는지 (같거나, $category의 하위)
+function category_in(string $page, string $category): bool
+{
+    return $page === $category || (CATEGORY_PARENTS[$page] ?? null) === $category;
+}
 
 function db(): PDO
 {
@@ -34,6 +44,7 @@ function db(): PDO
             title TEXT NOT NULL,
             body TEXT NOT NULL,
             page TEXT NOT NULL,
+            lang TEXT NOT NULL DEFAULT 'ko' CHECK (lang IN ('ko', 'ja')),
             created_at TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'draft')),
             visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'private')),
@@ -50,7 +61,13 @@ function visible_condition(): string
     return "status = 'published' AND visibility = 'public' AND page NOT IN ('" . implode("', '", PROTECTED_PAGES) . "')";
 }
 
-// 카테고리별 글 목록. 각 카테고리 안에서는 최신 글부터.
+// 목록에 넣을 글: 화면에 보여줄 글 중 이 언어($lang)로 쓴 글만. 글 하나를 여는 것(find_visible_post)은 언어와 상관없다
+function listed_condition(string $lang): string
+{
+    return visible_condition() . ' AND lang = ' . db()->quote($lang);
+}
+
+// 카테고리별 글 목록 (지금 보는 판의 언어 글만). 각 카테고리 안에서는 최신 글부터.
 // $filter로 좁힐 수 있다: ['category' => 'study'] 그 카테고리만, ['month' => '2026-09'] 그 달의 글만
 function posts_by_category(array $filter = []): array
 {
@@ -65,13 +82,13 @@ function posts_by_category(array $filter = []): array
         $where .= ' AND id IN (SELECT pt.post_id FROM post_tags pt JOIN tags t ON t.id = pt.tag_id WHERE t.name = ?)';
         $args[] = $filter['tag'];
     }
-    $query = db()->prepare('SELECT * FROM posts WHERE ' . visible_condition() . " AND page = ?$where ORDER BY created_at DESC, id DESC");
-    foreach (CATEGORY_NAMES as $page => $name) {
-        if (isset($filter['category']) && $filter['category'] !== $page) {
+    $query = db()->prepare('SELECT * FROM posts WHERE ' . listed_condition(lang()) . " AND page = ?$where ORDER BY created_at DESC, id DESC");
+    foreach (array_keys(CATEGORY_NAMES) as $page) {
+        if (isset($filter['category']) && !category_in($page, $filter['category'])) {
             continue;
         }
         $query->execute([$page, ...$args]);
-        $sections[$name] = $query->fetchAll();
+        $sections[$page] = $query->fetchAll();
     }
     return $sections;
 }
@@ -92,10 +109,10 @@ function list_filter(array $query): array
     return $filter;
 }
 
-// 같은 카테고리에서 바로 앞뒤 글 → ['newer' => 글 또는 null, 'older' => 글 또는 null]
+// 같은 카테고리·같은 언어에서 바로 앞뒤 글 → ['newer' => 글 또는 null, 'older' => 글 또는 null]
 function adjacent_posts(array $post): array
 {
-    $base = 'SELECT * FROM posts WHERE ' . visible_condition() . ' AND page = ? AND ';
+    $base = 'SELECT * FROM posts WHERE ' . listed_condition($post['lang']) . ' AND page = ? AND ';
     $newer = db()->prepare($base . '(created_at > ? OR (created_at = ? AND id > ?)) ORDER BY created_at ASC, id ASC LIMIT 1');
     $older = db()->prepare($base . '(created_at < ? OR (created_at = ? AND id < ?)) ORDER BY created_at DESC, id DESC LIMIT 1');
     $args = [$post['page'], $post['created_at'], $post['created_at'], $post['id']];
@@ -108,7 +125,7 @@ function adjacent_posts(array $post): array
 function category_counts(): array
 {
     $counts = array_fill_keys(array_keys(CATEGORY_NAMES), 0);
-    foreach (db()->query('SELECT page, COUNT(*) AS count FROM posts WHERE ' . visible_condition() . ' GROUP BY page') as $row) {
+    foreach (db()->query('SELECT page, COUNT(*) AS count FROM posts WHERE ' . listed_condition(lang()) . ' GROUP BY page') as $row) {
         if (isset($counts[$row['page']])) {
             $counts[$row['page']] = (int) $row['count'];
         }
@@ -128,18 +145,20 @@ function find_visible_post(int $id): ?array
     return $query->fetch() ?: null;
 }
 
-// 같은 카테고리의 다른 최신 글 6개 (글 화면 오른쪽 '다른 글')
+// 같은 카테고리·같은 언어의 다른 최신 글 6개 (글 화면 오른쪽 '다른 글')
 function other_posts(array $post): array
 {
-    $query = db()->prepare('SELECT * FROM posts WHERE ' . visible_condition()
+    $query = db()->prepare('SELECT * FROM posts WHERE ' . listed_condition($post['lang'])
         . ' AND page = ? AND id != ? ORDER BY created_at DESC, id DESC LIMIT 6');
     $query->execute([$post['page'], $post['id']]);
     return $query->fetchAll();
 }
 
+// 하위 카테고리는 상위까지 붙여서: 'CS / Backend'
 function category_name(string $page): string
 {
-    return CATEGORY_NAMES[$page] ?? $page;
+    $name = t(CATEGORY_NAMES[$page] ?? $page);
+    return isset(CATEGORY_PARENTS[$page]) ? category_name(CATEGORY_PARENTS[$page]) . ' / ' . $name : $name;
 }
 
 // ── 화면 ──────────────────────────────────────────────
@@ -205,9 +224,9 @@ function side_letter(string $page): string
 // ['code' => 'A3', 'number' => 3, 'total' => 10]
 function track_info(array $post): array
 {
-    $count = db()->prepare('SELECT COUNT(*) FROM posts WHERE ' . visible_condition() . ' AND page = ?');
+    $count = db()->prepare('SELECT COUNT(*) FROM posts WHERE ' . listed_condition($post['lang']) . ' AND page = ?');
     $count->execute([$post['page']]);
-    $newer = db()->prepare('SELECT COUNT(*) FROM posts WHERE ' . visible_condition()
+    $newer = db()->prepare('SELECT COUNT(*) FROM posts WHERE ' . listed_condition($post['lang'])
         . ' AND page = ? AND (created_at > ? OR (created_at = ? AND id > ?))');
     $newer->execute([$post['page'], $post['created_at'], $post['created_at'], $post['id']]);
     $number = (int) $newer->fetchColumn() + 1;
@@ -230,32 +249,12 @@ function read_minutes(string $text): string
     return max(1, (int) ceil(read_seconds($text) / 60)) . '분';
 }
 
-// ── 글 사진 (미니멀 디자인) ────────────────────────────
-// public/ 에 넣은 paper_1.png, paper_2.jpg … 를 글 번호 순서대로 돌려 쓴다. 한 장뿐이면 모든 글이 그 사진을 쓴다.
-// 사진을 더 넣으면 따로 고칠 것 없이 바로 섞여 나온다.
-
-function post_image(array $post): string
-{
-    static $files = null;
-    if ($files === null) {
-        $files = array_map('basename', glob(ROOT . '/public/paper_*.{png,jpg,jpeg,webp}', GLOB_BRACE) ?: []);
-        natsort($files);
-        $files = array_values($files);
-    }
-    if (!$files) {
-        return '';
-    }
-    $file = $files[$post['id'] % count($files)];
-    // 사진을 같은 이름으로 바꿔 넣어도 브라우저가 옛 사진을 쓰지 않게, 파일 수정 시각을 주소에 붙인다
-    return '/' . rawurlencode($file) . '?v=' . filemtime(ROOT . "/public/$file");
-}
-
 // ── 사이드바 (미니멀·레코드 디자인) ─────────────────────
 
 // 최근 글 몇 개 (카테고리 상관없이 최신순)
 function recent_posts(int $limit = 5): array
 {
-    $query = db()->prepare('SELECT * FROM posts WHERE ' . visible_condition() . ' ORDER BY created_at DESC, id DESC LIMIT ?');
+    $query = db()->prepare('SELECT * FROM posts WHERE ' . listed_condition(lang()) . ' ORDER BY created_at DESC, id DESC LIMIT ?');
     $query->execute([$limit]);
     return $query->fetchAll();
 }
@@ -264,13 +263,13 @@ function recent_posts(int $limit = 5): array
 function archive_months(): array
 {
     return db()->query("SELECT strftime('%Y-%m', created_at) AS month, COUNT(*) AS count FROM posts WHERE "
-        . visible_condition() . ' GROUP BY month ORDER BY month DESC')->fetchAll();
+        . listed_condition(lang()) . ' GROUP BY month ORDER BY month DESC')->fetchAll();
 }
 
 function format_month(string $month): string
 {
     [$year, $number] = explode('-', $month);
-    return $year . '년 ' . (int) $number . '월';
+    return lang() === 'ja' ? $year . '年' . (int) $number . '月' : $year . '년 ' . (int) $number . '월';
 }
 
 // 정적 파일 주소에 수정 시각을 붙인다. 파일을 고치면 주소가 바뀌어 브라우저가 옛 캐시를 쓰지 않는다
@@ -319,6 +318,12 @@ function json_response($data, int $status = 200): void
 function rag_url(): string
 {
     return getenv('RAG_URL') ?: 'http://localhost:3001';
+}
+
+// 챗봇을 쓸지. RAG 서버 없이 블로그만 배포할 때 CHAT=0 으로 끄면 메뉴의 '챗봇'이 사라지고 /chat, /filter 는 없는 주소(404)가 된다
+function chat_enabled(): bool
+{
+    return getenv('CHAT') !== '0';
 }
 
 // MLOps 대시보드 주소. ./run.sh --mlops 로 켰을 때만 run.sh가 ADMIN_URL을 넘겨 주고, 그때만 메뉴에 '대시보드'가 보인다

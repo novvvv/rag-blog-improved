@@ -6,15 +6,15 @@
       <p class="big">님다 동아리 블로그에 오신 걸 환영합니다</p>
       <p class="soft">공지와 스터디 글을 읽거나, 챗봇에게 궁금한 걸 물어보세요.</p>
     </div>
-    <a class="btn" href="/chat">챗봇 열기</a>
+    <?php if (chat_enabled()): ?><a class="btn" href="/chat">챗봇 열기</a><?php endif ?>
   </div>
 </section>
 
-<?php foreach ($sections as $name => $posts): ?>
+<?php foreach ($sections as $page => $posts): ?>
   <section class="window">
     <div class="titlebar">
       <span class="box" aria-hidden="true"></span>
-      <h2><span class="icon folder" aria-hidden="true"></span><?= h($name) ?></h2>
+      <h2><span class="icon folder" aria-hidden="true"></span><?= h(category_name($page)) ?></h2>
       <span class="count"><?= count($posts) ?>개</span>
     </div>
 

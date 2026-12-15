@@ -15,8 +15,13 @@ function handle_write_routes(string $method, string $path): bool
     if ($path === '/login') {
         $next = safe_back($_POST['next'] ?? $_GET['next'] ?? '/manage');
         if ($method === 'POST') {
-            if (login(is_string($_POST['password'] ?? null) ? $_POST['password'] : '')) {
+            $result = login(is_string($_POST['password'] ?? null) ? $_POST['password'] : '');
+            if ($result === 'ok') {
                 redirect($next);
+            } elseif ($result === 'locked') {
+                http_response_code(429);
+                header('Retry-After: ' . LOGIN_IP_WINDOW);
+                render_studio('login', ['error' => '너무 많이 틀렸습니다. 15분 뒤에 다시 해 주세요', 'next' => $next], '운영진 로그인');
             } else {
                 http_response_code(401);
                 render_studio('login', ['error' => '비밀번호가 맞지 않습니다', 'next' => $next], '운영진 로그인');
@@ -185,7 +190,7 @@ function new_post_resource(): array
 {
     return [
         'id' => null, 'title' => '', 'body' => '', 'html' => '',
-        'category' => array_key_first(CATEGORY_NAMES), 'visibility' => 'public', 'status' => 'draft', 'tags' => [],
+        'category' => array_key_first(CATEGORY_NAMES), 'lang' => lang(), 'visibility' => 'public', 'status' => 'draft', 'tags' => [],
         'created_at' => null, 'updated_at' => null, 'url' => null,
     ];
 }

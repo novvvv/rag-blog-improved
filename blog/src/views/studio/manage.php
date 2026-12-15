@@ -14,6 +14,7 @@ $row = function (array $item): void { ?>
       <a class="m-title" href="<?= $kind === 'draft' ? '/posts/' . (int) $item['id'] . '/edit' : '/posts/' . (int) $item['id'] ?>"><?= h($title) ?></a>
       <p class="m-meta">
         <?php if ($kind === 'draft'): ?><span class="m-tag m-tag-draft">임시저장</span><?php elseif ($kind === 'private'): ?><span class="m-tag m-tag-private">비공개</span><?php endif ?>
+        <?php if ($item['lang'] === 'ja'): ?><span lang="ja">日本語</span><?php endif ?>
         <span><?= h(category_name($item['page'])) ?></span>
         <?php if ($item['photos']): ?><span>사진 <?= (int) $item['photos'] ?></span><?php endif ?>
         <?php if ($item['updated_at']): ?><span>고침 <?= h(date('m.d H:i', strtotime($item['updated_at']))) ?></span><?php endif ?>

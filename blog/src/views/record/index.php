@@ -23,20 +23,20 @@ $record = $latest
     </ol>
     <div class="actions">
       <a class="btn primary" href="#side-a">전체 트랙 보기</a>
-      <a class="btn" href="/chat">챗봇에게 물어보기</a>
+      <?php if (chat_enabled()): ?><a class="btn" href="/chat">챗봇에게 물어보기</a><?php endif ?>
     </div>
   </div>
 </section>
 
 <div class="sides">
-  <?php foreach ($sections as $name => $posts): ?>
-    <?php $letter = side_letter(array_search($name, CATEGORY_NAMES, true)); ?>
+  <?php foreach ($sections as $page => $posts): ?>
+    <?php $letter = side_letter($page); ?>
     <section class="side" id="side-<?= strtolower($letter) ?>">
       <header class="side-head">
         <span class="side-letter"><?= $letter ?></span>
         <div>
           <p class="mono">Side <?= $letter ?></p>
-          <h2><?= h($name) ?></h2>
+          <h2><?= h(category_name($page)) ?></h2>
         </div>
         <p class="mono side-meta"><?= count($posts) ?> tracks<br><?= format_duration(array_sum(array_map(fn($post) => read_seconds($post['body']), $posts))) ?></p>
       </header>

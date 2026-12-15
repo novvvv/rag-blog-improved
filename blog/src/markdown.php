@@ -7,7 +7,8 @@
 // 블록 (한 줄 단위)              인라인 (문장 안)
 //   ## 제목 / ### 작은 제목        **굵게**  *기울임*  ++밑줄++  ~~취소선~~
 //   > 인용                         [글자](https://주소)   (http, https만)
-//   - 글머리 목록 / 1. 번호 목록    \*  처럼 앞에 \ 를 붙이면 기호를 글자로 쓴다
+//                                  {漢字|かんじ}  후리가나 (한자 위에 작게 읽는 법, <ruby>)
+//   - 글머리 목록 / 1. 번호 목록    \*  처럼 앞에 \ 를 붙이면 기호를 글자로 쓴다 (\{ \} 도)
 //   ---  구분선
 //   ![설명](/uploads/32자리16진수.jpg)  이 블로그에 올린 사진만
 //   ::: sigmoid  움직이는 그림 (아래 DEMOS에 있는 이름만, public/demos.js가 그린다)
@@ -129,7 +130,7 @@ function render_body(string $text): string
 function render_inline(string $text): string
 {
     $escaped = [];
-    $text = preg_replace_callback('/\\\\([\\\\*~+=\[\]])/', function ($m) use (&$escaped) {
+    $text = preg_replace_callback('/\\\\([\\\\*~+=\[\]{}])/', function ($m) use (&$escaped) {
         $escaped[] = $m[1];
         return "\x00E" . (count($escaped) - 1) . "\x00";
     }, $text);
@@ -172,8 +173,13 @@ function math_html(string $source): string
     return '<span class="' . $class . '">' . h($source) . '</span>';
 }
 
+// 후리가나: {漢字|かんじ} → <ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>. 글자는 이미 h()를 거쳤다.
+// <rp> 괄호는 루비를 못 그리는 곳(복사, 오래된 브라우저)에서 '漢字(かんじ)' 로 보이게 한다
+const RUBY_PATTERN = '/\{([^{}|\n]+)\|([^{}|\n]+)\}/u';
+
 function format_inline(string $text): string
 {
+    $text = preg_replace(RUBY_PATTERN, '<ruby>$1<rp>(</rp><rt>$2</rt><rp>)</rp></ruby>', $text);
     $text = preg_replace('/\*\*(?=\S)(.+?)(?<=\S)\*\*/su', '<strong>$1</strong>', $text);
     $text = preg_replace('/\+\+(?=\S)(.+?)(?<=\S)\+\+/su', '<u>$1</u>', $text);
     $text = preg_replace('/~~(?=\S)(.+?)(?<=\S)~~/su', '<s>$1</s>', $text);
@@ -198,7 +204,8 @@ function plain_text(string $text): string
     $text = implode("\n", $lines);
     $text = preg_replace('/\[([^\]\n]+)\]\(https?:\/\/[^\s()<>]+\)/', '$1', $text);
     $text = preg_replace(['/\*\*(?=\S)(.+?)(?<=\S)\*\*/su', '/\+\+(?=\S)(.+?)(?<=\S)\+\+/su', '/~~(?=\S)(.+?)(?<=\S)~~/su', '/(?<![*\w])\*(?=\S)(.+?)(?<=\S)\*(?![*\w])/su'], '$1', $text);
-    $text = preg_replace('/\\\\([\\\\*~+=\[\]])/', '$1', $text);
+    $text = preg_replace('/(?<!\\\\)\{([^{}|\n]+)\|([^{}|\n\\\\]+)\}/u', '$1', $text); // 후리가나는 한자만 (\{ 로 쓴 글자는 그대로)
+    $text = preg_replace('/\\\\([\\\\*~+=\[\]{}])/', '$1', $text);
     return trim(preg_replace("/\n{3,}/", "\n\n", $text));
 }
 

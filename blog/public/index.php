@@ -18,6 +18,13 @@ if (handle_write_routes($method, $path)) {
     return;
 }
 
+// 챗봇을 끈 배포(CHAT=0)에서는 챗봇 화면과 필터 설정 주소를 없는 주소로 만든다
+if (!chat_enabled() && ($path === '/chat' || $path === '/filter' || str_starts_with($path, '/filter/'))) {
+    http_response_code(404);
+    render('not_found', [], 'posts', t('찾을 수 없음') . ' · doildev');
+    return;
+}
+
 // GET /  글 목록. 카테고리별로 묶고, 각 카테고리 안에서는 최신 글부터
 //        ?category=study 는 그 카테고리만, ?month=2026-09 는 그 달의 글만, ?tag=해커톤 은 그 태그의 글만 보여준다
 if ($method === 'GET' && $path === '/') {
@@ -29,7 +36,7 @@ if ($method === 'GET' && $path === '/') {
     $post = find_visible_post((int) $match[1]);
     if ($post === null) {
         http_response_code(404);
-        render('not_found', [], 'posts', '찾을 수 없음 · doildev');
+        render('not_found', [], 'posts', t('찾을 수 없음') . ' · doildev');
     } else {
         render('show', ['post' => $post, 'others' => other_posts($post), 'adjacent' => adjacent_posts($post)], 'posts', $post['title']);
     }
@@ -55,6 +62,14 @@ if ($method === 'GET' && $path === '/') {
             ], 503);
         }
     }
+
+// GET /lang?to=ja&back=/posts/3  메뉴의 '日本語 / 한국어' 버튼. 고른 언어를 쿠키에 저장하고 원래 화면으로 돌아간다 (src/i18n.php)
+} elseif ($method === 'GET' && $path === '/lang') {
+    $to = $_GET['to'] ?? null;
+    if (is_string($to) && isset(LANGS[$to])) {
+        setcookie('lang', $to, ['expires' => time() + 365 * 24 * 60 * 60, 'path' => '/', 'samesite' => 'Lax']);
+    }
+    header('Location: ' . safe_back(is_string($_GET['back'] ?? null) ? $_GET['back'] : null), true, 303);
 
 // POST /settings  설정 창(views/settings.php)에서 고른 디자인·테마를 쿠키에 저장하고 원래 화면으로 돌아간다
 } elseif ($method === 'POST' && $path === '/settings') {
@@ -120,5 +135,5 @@ if ($method === 'GET' && $path === '/') {
 
 } else {
     http_response_code(404);
-    render('not_found', [], 'posts', '찾을 수 없음 · doildev');
+    render('not_found', [], 'posts', t('찾을 수 없음') . ' · doildev');
 }

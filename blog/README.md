@@ -68,6 +68,7 @@ erDiagram
         TEXT title "100자까지"
         TEXT body "제한된 마크다운, 5만 자까지"
         TEXT page "카테고리: notice · study (+ 데모용 비공개 user_data · cartel)"
+        TEXT lang "ko | ja (CHECK)"
         TEXT status "published | draft (CHECK)"
         TEXT visibility "public | private (CHECK)"
         TEXT created_at "작성일 = 발행 시각"
@@ -101,6 +102,7 @@ erDiagram
 | | `title` | TEXT NOT NULL | 제목. 임시저장은 빈 제목 허용, 발행은 필수 |
 | | `body` | TEXT NOT NULL | 본문. [5. 본문 형식](#5-본문-형식)의 제한된 마크다운 |
 | | `page` | TEXT NOT NULL | 카테고리 키. 이름은 코드 상수 `CATEGORY_NAMES` |
+| | `lang` | TEXT NOT NULL DEFAULT 'ko', CHECK | 글의 언어. `ko` 한국어판 / `ja` 일본어판. 목록은 지금 보는 판의 언어 글만 보여 줌 |
 | | `status` | TEXT NOT NULL DEFAULT 'published', CHECK | `published` 발행 / `draft` 임시저장 |
 | | `visibility` | TEXT NOT NULL DEFAULT 'public', CHECK | `public` 전체 공개 / `private` 운영진만 |
 | | `created_at` | TEXT NOT NULL | 작성일. 임시저장 글은 발행하는 순간으로 바뀜 |
@@ -191,6 +193,7 @@ erDiagram
 | `body` | string | ✓ | ✓ | 제한된 마크다운, 5만 자까지. 발행이면 글자나 사진 하나 이상 |
 | `html` | string | | ✓ | 서버가 `body`를 그린 HTML (편집기가 불러올 때 씀) |
 | `category` | string | ✓ | ✓ | `notice` \| `study`. 기본 `notice` |
+| `lang` | string | ✓ | ✓ | `ko` \| `ja`. 기본 `ko`. 그 언어판 목록에만 나옴 |
 | `visibility` | string | ✓ | ✓ | `public` \| `private`. 기본 `public` |
 | `status` | string | ✓ | ✓ | `published` \| `draft`. 기본 `published` |
 | `tags` | string[] | ✓ | ✓ | 10개까지, 각 20자. 앞의 `#`은 떼고, 대소문자만 다른 중복은 하나로. 응답은 가나다순 |
@@ -208,6 +211,7 @@ X-CSRF-Token: 3f9c…(64자)
   "title": "11월 해커톤 후기",
   "body": "**24시간** 동안 다섯 팀이 남았습니다.\n\n![새벽의 책상](/uploads/2f35…a37f.png)",
   "category": "notice",
+  "lang": "ko",
   "visibility": "public",
   "tags": ["해커톤", "#후기"],
   "status": "published"
@@ -219,7 +223,7 @@ HTTP/1.1 201 Created
 
 {
   "id": 30, "title": "11월 해커톤 후기", "body": "…", "html": "<p><strong>24시간</strong> …</p>\n<figure>…</figure>\n",
-  "category": "notice", "visibility": "public", "status": "published", "tags": ["해커톤", "후기"],
+  "category": "notice", "lang": "ko", "visibility": "public", "status": "published", "tags": ["해커톤", "후기"],
   "created_at": "2026-11-30 12:27:41", "updated_at": "2026-11-30 12:27:41", "url": "/posts/30"
 }
 ```
@@ -281,6 +285,7 @@ HTTP/1.1 201 Created
 | `1. 항목` | 번호 목록 | | `[글자](https://…)` | 링크 (http·https만, 새 창) |
 | `---` | 구분선 | | `\*` | 기호를 글자로 |
 | `![설명](/uploads/….png)` | 사진 (이 블로그에 올린 것만) | | 빈 줄 / 줄바꿈 | 문단 나눔 / 줄바꿈 |
+| `::: sigmoid` | 움직이는 그림 | | `{漢字\|かんじ}` | 후리가나: 한자 위에 작게 읽는 법 (`<ruby>`). 편집기의 「ふりがな」 버튼 |
 
 **HTML 대신 이 형식을 고른 이유:** HTML을 저장하면 `<script>`나 `onerror=` 같은 XSS를 막기 위해 HTML 정화기를 믿어야 합니다. 이 형식은 그릴 때 **모든 글자를 먼저 이스케이프한 뒤 정해진 태그만 끼우므로**, DB에 무엇이 들어 있든 허용한 태그 말고는 나갈 수 없습니다. 같은 이유로 링크는 `http(s)`만, 사진은 이 블로그가 만든 `/uploads/` 주소만 그립니다.
 
@@ -295,7 +300,7 @@ HTTP/1.1 201 Created
 | XSS (본문에 스크립트) | 제한된 마크다운: 전부 이스케이프 뒤 정해진 태그만. 링크 `http(s)`만, 사진 `/uploads/`만. 시험 11개 | `src/markdown.php`, `tests/markdown_test.php` |
 | XSS (편집기에서 붙여 넣기) | 붙여 넣을 때 서식 없이 글자만, 사진은 업로드로 | `public/editor.js` |
 | CSRF | 상태를 바꾸는 모든 요청에 세션별 토큰 (`hash_equals`로 비교). API는 JSON만 받아 다른 사이트의 폼이 보낼 수 없음 | `src/auth.php` |
-| 비밀번호 대입 | 틀리면 0.4초 늦게 응답, `hash_equals` 비교, 로그인 때 세션 번호를 새로 받음(세션 고정 방지) | `src/auth.php` |
+| 비밀번호 대입 | 한 IP가 15분에 5번, 모두 합쳐 하루 100번 틀리면 잠금(429). 틀리면 0.4초 늦게 응답, `hash_equals` 비교, 로그인 때 세션 번호를 새로 받음(세션 고정 방지) | `src/auth.php` |
 | 위험한 파일 업로드 | 파일 **내용**으로 종류 확인(finfo), 그림으로 읽히는지 확인, GD로 다시 그려 저장(위장 파일은 실패), 이름은 무작위 32자리 + 고정 확장자 | `src/posts.php` |
 | 사진 속 개인정보 | 다시 그리면서 EXIF(촬영 위치 GPS, 기기 정보)를 버림. 회전 정보만 반영 | `reencode_image` |
 | 못 보는 글 엿보기 | 임시저장·비공개·비공개 카테고리 글은 방문객에게 **404** (있는지도 알리지 않음) | `visible_condition`, `find_visible_post` |
@@ -329,7 +334,6 @@ blog/
 │   ├── studio.css        글쓰기 화면들 (편집기 · 로그인 · 글 관리)
 │   ├── minimal.css · retro.css · record.css · settings.css   블로그 디자인 3종
 │   ├── chat.js · theme.js
-│   ├── paper_*.png       미니멀 디자인의 글 사진
 │   └── uploads/          글쓰기로 올린 사진 (git에 넣지 않음)
 ├── src/
 │   ├── app.php           DB 연결, 글 조회, 화면 그리기, RAG 호출

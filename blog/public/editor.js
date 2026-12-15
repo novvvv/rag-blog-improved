@@ -3,7 +3,7 @@
 // 서버는 그 마크다운을 src/markdown.php로 다시 HTML로 그리므로, 여기서 만든 HTML이 그대로 저장되는 일은 없다.
 //
 //   임시저장: 버튼 · Ctrl+S · 30초마다 자동 (고친 게 있을 때, 아직 발행하지 않은 글만)
-//   발행: 발행 설정 창(카테고리 · 공개 · 태그) → POST/PUT /api/posts → 글 화면으로 이동
+//   발행: 발행 설정 창(언어 · 카테고리 · 공개 · 태그) → POST/PUT /api/posts → 글 화면으로 이동
 //   사진: 도구 막대 · 끌어다 놓기 · 붙여 넣기 → POST /api/uploads → 본문에 넣음
 // API 명세는 blog/README.md.
 
@@ -17,6 +17,7 @@ const state = {
   id: initial.id,
   status: initial.status,          // 'draft'(새 글·임시저장) 또는 'published'
   category: initial.category,
+  lang: initial.lang,              // 'ko' 한국어판 / 'ja' 일본어판 (목록이 따로)
   visibility: initial.visibility,
   tags: [...initial.tags],
   dirty: false,
@@ -64,6 +65,7 @@ function payload(status) {
     title: titleInput.value,
     body: serialize(editor),
     category: state.category,
+    lang: state.lang,
     visibility: state.visibility,
     tags: state.tags,
     status,
@@ -114,6 +116,7 @@ const publishError = $("#publish-error");
 function openPublish() {
   $("#category").value = state.category;
   publishPanel.querySelectorAll('input[name="visibility"]').forEach((radio) => { radio.checked = radio.value === state.visibility; });
+  publishPanel.querySelectorAll('input[name="lang"]').forEach((radio) => { radio.checked = radio.value === state.lang; });
   renderTags();
   publishError.textContent = "";
   publishPanel.showModal();
@@ -124,6 +127,7 @@ $("#category-chip").addEventListener("click", openPublish);
 $("#category").addEventListener("change", (event) => { state.category = event.target.value; showCategory(); markDirty(); });
 publishPanel.addEventListener("change", (event) => {
   if (event.target.name === "visibility") { state.visibility = event.target.value; markDirty(); }
+  if (event.target.name === "lang") { state.lang = event.target.value; showCategory(); markDirty(); }
 });
 
 $("#publish-now").addEventListener("click", async () => {
@@ -233,6 +237,8 @@ toolbar.addEventListener("click", (event) => {
     document.execCommand("formatBlock", false, closestBlock()?.closest("blockquote") ? "<p>" : "<blockquote>");
   } else if (cmd === "link") {
     insertLink();
+  } else if (cmd === "ruby") {
+    insertRuby();
   } else if (cmd === "hr") {
     document.execCommand("insertHorizontalRule");
   } else {
@@ -261,6 +267,50 @@ function insertLink() {
   } else {
     document.execCommand("createLink", false, url);
   }
+}
+
+// 후리가나: 한자를 고르고 누르면 읽는 법을 물어 <ruby>로 감싼다. 이미 단 후리가나 안에서 누르면 고치거나(비우면) 뺀다.
+// 저장할 때는 {漢字|かんじ} 로 바뀐다 (src/markdown.php)
+function insertRuby() {
+  const selection = getSelection();
+  let anchor = selection.anchorNode;
+  if (anchor && anchor.nodeType === Node.TEXT_NODE) anchor = anchor.parentElement;
+  const existing = anchor && editor.contains(anchor) ? anchor.closest("ruby") : null;
+  if (existing) {
+    const rt = existing.querySelector("rt");
+    const reading = prompt("읽는 법 (비우면 후리가나를 뺍니다)", rt ? rt.textContent : "");
+    if (reading === null) return;
+    if (cleanReading(reading)) {
+      if (rt) rt.textContent = cleanReading(reading);
+    } else {
+      existing.replaceWith(document.createTextNode(rubyBase(existing)));
+    }
+    return;
+  }
+  const base = selection.toString().trim();
+  if (!base || /[\n{}|]/.test(base)) { toast("후리가나를 달 한자를 먼저 선택하세요 (한 줄 안에서)"); return; }
+  const reading = cleanReading(prompt(`「${base}」의 읽는 법 (예: かんじ)`, "") || "");
+  if (!reading) return;
+  const ruby = document.createElement("ruby");
+  const open = document.createElement("rp");
+  const rt = document.createElement("rt");
+  const close = document.createElement("rp");
+  open.textContent = "(";
+  rt.textContent = reading;
+  close.textContent = ")";
+  ruby.append(base, open, rt, close);
+  insertNodeAtCaret(ruby);
+  insertNodeAtCaret(document.createTextNode("\u200B")); // 이어서 치는 글자가 후리가나 안으로 들어가지 않게 (저장할 때 지워진다)
+}
+
+function cleanReading(text) {
+  return text.replace(/[\n{}|]/g, "").trim();
+}
+
+// <ruby> 안의 한자만 (<rt> 읽는 법과 <rp> 괄호는 빼고)
+function rubyBase(ruby) {
+  return [...ruby.childNodes].filter((node) => !(node.nodeType === Node.ELEMENT_NODE && (node.tagName === "RT" || node.tagName === "RP")))
+    .map((node) => node.textContent).join("");
 }
 
 function closestBlock() {
@@ -456,6 +506,12 @@ function inlineNode(node) {
     case "I": case "EM": return wrap("*", inner);
     case "U": return wrap("++", inner);
     case "S": case "STRIKE": case "DEL": return wrap("~~", inner);
+    case "RT": case "RP": return "";
+    case "RUBY": {
+      const base = escapeText(rubyBase(node)).replace(/[\n|]/g, "").trim();
+      const reading = escapeText(cleanReading([...node.querySelectorAll("rt")].map((rt) => rt.textContent).join("")));
+      return base && reading ? `{${base}|${reading}}` : escapeText(rubyBase(node));
+    }
     case "A": {
       const href = node.getAttribute("href") || "";
       return /^https?:\/\/[^\s()<>]+$/.test(href) && inner.trim() ? `[${inner.replace(/\n/g, " ")}](${href})` : inner;
@@ -473,7 +529,7 @@ function wrap(mark, text) {
 }
 
 function escapeText(text) {
-  return text.replace(/ /g, " ").replace(/[​﻿]/g, "").replace(/([\\*~+[\]])/g, "\\$1");
+  return text.replace(/ /g, " ").replace(/[​﻿]/g, "").replace(/([\\*~+[\]{}])/g, "\\$1");
 }
 
 // 줄 맨 앞이 블록 기호처럼 보이면 \ 를 붙여 글자로 남긴다 ("- 이건 목록이 아님" 처럼 쓴 경우)
@@ -517,7 +573,8 @@ function resizeTitle() {
 
 function showCategory() {
   const option = [...$("#category").options].find((item) => item.value === state.category);
-  $("#category-chip").textContent = `${option ? option.textContent : "카테고리"} ▾`;
+  const lang = document.querySelector(`#publish-panel input[name="lang"][value="${state.lang}"]`)?.parentElement.textContent.trim(); // 처음 부를 때는 publishPanel이 아직 없다
+  $("#category-chip").textContent = `${lang ? `${lang} · ` : ""}${option ? option.textContent : "카테고리"} ▾`;
 }
 
 function markDirty() {
