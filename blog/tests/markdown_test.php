@@ -25,6 +25,15 @@ check('올린 사진', str_contains(render_body('![동방](/uploads/0123456789ab
 check('줄 앞 \\ 는 글자', render_body("\\- 목록 아님") === "<p>- 목록 아님</p>\n");
 check('기존 더미 글 (기호 없는 글)은 그대로', render_body("정기 모임은 7시입니다. 2~3명이 짝을 이룹니다.") === "<p>정기 모임은 7시입니다. 2~3명이 짝을 이룹니다.</p>\n");
 
+// ── 코드 블록 (```) ──
+check('코드 블록', render_body("위\n```\nif (a < b) {\n    return 1;\n}\n```\n아래") === "<p>위</p>\n<pre class=\"code\"><code>if (a &lt; b) {\n    return 1;\n}</code></pre>\n<p>아래</p>\n");
+check('코드 안은 꾸미지 않음', render_body("```python\ndef f(*args, **kw):\n- x\n## y\n\n> z\n```") === "<pre class=\"code\" data-lang=\"python\"><code>def f(*args, **kw):\n- x\n## y\n\n&gt; z</code></pre>\n");
+check('코드 안의 HTML은 글자', render_body("```\n<script>alert(1)</script>\n```") === "<pre class=\"code\"><code>&lt;script&gt;alert(1)&lt;/script&gt;</code></pre>\n");
+check('닫는 줄이 없으면 끝까지 코드', render_body("```\na\n\nb") === "<pre class=\"code\"><code>a\n\nb</code></pre>\n");
+check('긴 울타리 안의 ```', render_body("````\n```\n````") === "<pre class=\"code\"><code>```</code></pre>\n");
+check('\\``` 는 글자', render_body("\\```") === "<p>```</p>\n");
+check('이상한 언어 이름은 코드 블록이 아님', render_body('```"><script>') === "<p>```&quot;&gt;&lt;script&gt;</p>\n");
+
 // ── 움직이는 그림 (::: 이름) ──
 check('움직이는 그림', render_body("위\n::: sigmoid\n아래") === "<p>위</p>\n<figure class=\"demo\" data-demo=\"sigmoid\"><figcaption>시그모이드 함수</figcaption></figure>\n<p>아래</p>\n");
 check('없는 그림 이름은 글자', render_body("::: rocket") === "<p>::: rocket</p>\n");
@@ -83,7 +92,7 @@ $evil = [
 ];
 // 결과 HTML을 실제로 파싱해서, 허용한 태그·속성만 있는지, 주소가 안전한지 본다 (글자로 찾으면 alt 안의 글자까지 잡는다)
 const ALLOWED = ['p' => [], 'br' => [], 'h2' => [], 'h3' => [], 'blockquote' => [], 'ul' => [], 'ol' => [], 'li' => [], 'hr' => [],
-    'figure' => ['class', 'data-demo'], 'figcaption' => [], 'span' => ['class'], 'ruby' => [], 'rt' => [], 'rp' => [], 'img' => ['src', 'alt', 'loading'], 'strong' => [], 'em' => [], 'u' => [], 's' => [], 'a' => ['href', 'target', 'rel']];
+    'figure' => ['class', 'data-demo'], 'pre' => ['class', 'data-lang'], 'code' => [], 'figcaption' => [], 'span' => ['class'], 'ruby' => [], 'rt' => [], 'rp' => [], 'img' => ['src', 'alt', 'loading'], 'strong' => [], 'em' => [], 'u' => [], 's' => [], 'a' => ['href', 'target', 'rel']];
 function unsafe_parts(string $html): array
 {
     $doc = new DOMDocument();
@@ -117,6 +126,7 @@ check('시험 도구가 위험한 HTML을 실제로 잡는지', unsafe_parts('<i
 // ── 글자만 (요약·챗봇용) ──
 check('글자만: 기호와 사진 줄을 뺌', plain_text("## 제목\n\n**굵게** [링크](https://a.com)\n\n![x](/uploads/0123456789abcdef0123456789abcdef.png)\n\n- 하나\n\n5 \\* 3") === "제목\n\n굵게 링크\n\n하나\n\n5 * 3");
 check('글자만: 움직이는 그림 줄을 뺌', plain_text("위\n\n::: linear-vs-logistic\n\n아래") === "위\n\n아래");
+check('글자만: 코드는 울타리 줄만 뺌', plain_text("위\n\n```js\nconst a = 1;\n```\n\n아래") === "위\n\nconst a = 1;\n\n아래");
 check('글자만: 후리가나는 한자만', plain_text('{漢字|かんじ}を読む、\\{a|b\\}') === '漢字を読む、{a|b}');
 check('본문의 사진 경로', body_upload_paths("![](/uploads/0123456789abcdef0123456789abcdef.webp)\n\n![](https://x.com/a.jpg)") === ['/uploads/0123456789abcdef0123456789abcdef.webp']);
 

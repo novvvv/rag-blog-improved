@@ -31,6 +31,7 @@ ob_start(); ?>
   <button type="button" data-cmd="link" title="링크">링크</button>
   <button type="button" data-cmd="ruby" title="후리가나: 한자를 고르고 누르면 위에 읽는 법을 답니다" lang="ja">ふりがな</button>
   <button type="button" data-cmd="hr" title="구분선">구분선</button>
+  <button type="button" data-cmd="code" title="코드 칸 (고른 글자가 있으면 그 글자를 코드로)">코드</button>
   <button type="button" data-cmd="photo" title="사진 (끌어다 놓거나 붙여 넣어도 됩니다)">사진</button>
   <input type="file" id="photo-input" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden>
   <span class="tool-sep" aria-hidden="true"></span>
@@ -47,6 +48,7 @@ ob_start(); ?>
   </div>
   <p class="editor-foot"><span id="char-count">0자</span> · 사진은 JPG·PNG·GIF·WebP, 10MB까지 · Ctrl+S 임시저장</p>
 </main>
+<script type="application/json" id="code-langs"><?= json_encode(CODE_LANGS, JSON_UNESCAPED_UNICODE | JSON_HEX_TAG | JSON_HEX_AMP) ?></script>
 <div id="drop-hint" class="drop-hint" hidden><span>여기에 놓으면 사진을 올립니다</span></div>
 
 <dialog id="publish-panel" class="panel" aria-labelledby="publish-title">

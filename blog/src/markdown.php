@@ -12,11 +12,20 @@
 //   ---  구분선
 //   ![설명](/uploads/32자리16진수.jpg)  이 블로그에 올린 사진만
 //   ::: sigmoid  움직이는 그림 (아래 DEMOS에 있는 이름만, public/demos.js가 그린다)
+//   ```          코드 블록: ``` 줄과 ``` 줄 사이를 꾸밈 없이 그대로 (```python 처럼 언어 이름을 붙여도 된다).
+//                코드에 ``` 줄이 있으면 ```` 처럼 더 긴 줄로 감싼다. 글 화면에서 10줄이 넘으면 접힌다 (public/theme.js)
 //   수식: $문장 안$, $$따로 보이는 수식$$ (LaTeX. public/math.js가 KaTeX로 그린다)
 //   빈 줄 = 문단 나눔, 문단 안의 줄바꿈 = <br>
 
 const UPLOAD_PATH_PATTERN = '#^/uploads/[0-9a-f]{32}\.(?:jpg|png|gif|webp)$#';
 const DEMO_LINE_PATTERN = '/^::: *([a-z0-9-]+)$/';
+const CODE_FENCE_PATTERN = '/^(`{3,})([A-Za-z0-9_+#.-]{0,20}) *$/'; // 코드 블록을 여는 줄: ``` + 언어 이름(없어도 됨)
+// 편집기 코드 칸에서 고를 수 있는 언어 (키는 ```java 처럼 저장되고, 글 화면에서 highlight.js가 그 언어로 색칠한다: public/code.js)
+const CODE_LANGS = [
+    'java' => 'Java', 'kotlin' => 'Kotlin', 'python' => 'Python', 'javascript' => 'JavaScript', 'typescript' => 'TypeScript',
+    'sql' => 'SQL', 'bash' => 'Bash', 'yaml' => 'YAML', 'json' => 'JSON', 'go' => 'Go', 'xml' => 'HTML · XML', 'css' => 'CSS',
+    'php' => 'PHP', 'c' => 'C', 'cpp' => 'C++', 'rust' => 'Rust', 'diff' => 'Diff',
+];
 
 // 본문에 넣을 수 있는 움직이는 그림. 이름 → 설명 (편집기와, 스크립트가 꺼진 화면에 보이는 글자).
 // 그림 자체는 public/demos.js에 있다. 새 그림을 만들면 두 곳에 같은 이름으로 더한다.
@@ -31,6 +40,15 @@ function demo_name(string $line): ?string
     return preg_match(DEMO_LINE_PATTERN, trim($line), $m) && isset(DEMOS[$m[1]]) ? $m[1] : null;
 }
 
+// 코드 블록 하나: 글자를 전부 h()로 바꾸고 꾸밈은 하나도 하지 않는다
+function code_block(array $lines, string $lang): string
+{
+    while ($lines && trim(end($lines)) === '') {
+        array_pop($lines);
+    }
+    return '<pre class="code"' . ($lang !== '' ? ' data-lang="' . h($lang) . '"' : '') . '><code>' . h(implode("\n", $lines)) . "</code></pre>\n";
+}
+
 function render_body(string $text): string
 {
     $html = '';
@@ -38,6 +56,9 @@ function render_body(string $text): string
     $quote = [];
     $list = null;   // 'ul' 또는 'ol'
     $items = [];
+    $code = null;   // 코드 블록 안이면 지금까지의 줄 목록
+    $fence = '';    // 코드 블록을 연 ``` (닫는 줄도 같아야 한다)
+    $codeLang = '';
 
     $flushParagraph = function () use (&$html, &$paragraph) {
         if ($paragraph) {
@@ -69,13 +90,27 @@ function render_body(string $text): string
     };
 
     foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", trim($text))) as $line) {
+        if ($code !== null) {
+            if (trim($line) === $fence) {
+                $html .= code_block($code, $codeLang);
+                $code = null;
+            } else {
+                $code[] = $line; // 빈 줄도, 기호로 시작하는 줄도 그대로
+            }
+            continue;
+        }
+        if (preg_match(CODE_FENCE_PATTERN, $line, $m)) {
+            $flushAll();
+            [$fence, $codeLang, $code] = [$m[1], $m[2], []];
+            continue;
+        }
         if (trim($line) === '') {
             // 인용 안의 빈 줄('>'만 있는 줄)은 인용 안 문단 나눔, 그 밖의 빈 줄은 블록 끝
             $flushAll();
             continue;
         }
-        // 줄 맨 앞의 \ = 그 줄은 블록 기호가 아니라 글자 (예: "\- 이건 목록이 아님")
-        if (preg_match('/^\\\\([#>!:\-]|\d)/', $line)) {
+        // 줄 맨 앞의 \ = 그 줄은 블록 기호가 아니라 글자 (예: "\- 이건 목록이 아님", "\```")
+        if (preg_match('/^\\\\([#>!:\-`]|\d)/', $line)) {
             $flushQuote();
             $flushList();
             $paragraph[] = substr($line, 1);
@@ -119,6 +154,9 @@ function render_body(string $text): string
             $flushList();
             $paragraph[] = $line;
         }
+    }
+    if ($code !== null) {
+        $html .= code_block($code, $codeLang); // 닫는 ``` 없이 끝나면 끝까지 코드
     }
     $flushAll();
     return $html;
@@ -190,11 +228,24 @@ function format_inline(string $text): string
 function plain_text(string $text): string
 {
     $lines = [];
+    $fence = null;
     foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", $text)) as $line) {
+        if ($fence !== null) { // 코드 블록 안: 여닫는 ``` 줄만 빼고 그대로
+            if (trim($line) === $fence) {
+                $fence = null;
+            } else {
+                $lines[] = $line;
+            }
+            continue;
+        }
+        if (preg_match(CODE_FENCE_PATTERN, $line, $m)) {
+            $fence = $m[1];
+            continue;
+        }
         if (preg_match('/^!\[[^\]]*\]\([^)]*\)$/', trim($line)) || trim($line) === '---' || demo_name($line) !== null) {
             continue; // 사진, 구분선, 움직이는 그림
         }
-        if (preg_match('/^\\\\([#>!:\-]|\d)/', $line)) {
+        if (preg_match('/^\\\\([#>!:\-`]|\d)/', $line)) {
             $lines[] = substr($line, 1);
             continue;
         }

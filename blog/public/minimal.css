@@ -21,6 +21,12 @@
   --alert: #a8382a;   /* 팔레트 밖의 유일한 색: 필터가 꺼져 비공개 정보가 샐 수 있을 때, 차단됐을 때 */
   --good: #3d6b4c;
   --warn: #8a6418;
+  /* 코드 색칠 (public/code.js): 팔레트에 맞춘 낮은 채도 */
+  --code-keyword: #8b4a2b;
+  --code-string: #4f6b3a;
+  --code-number: #8a6418;
+  --code-title: #2f5470;
+  --code-type: #6b4f7a;
   --display: "Cormorant Garamond", "MaruBuri", "Noto Serif JP", Georgia, serif;
   --serif: "MaruBuri", "Noto Serif JP", "Nanum Myeongjo", "AppleMyungjo", Georgia, serif;
   color-scheme: light;
@@ -37,6 +43,11 @@
   --alert: #e07a66;
   --good: #7fb28e;
   --warn: #d4a650;
+  --code-keyword: #d9a07a;
+  --code-string: #a8c08c;
+  --code-number: #d4a650;
+  --code-title: #9bb8cf;
+  --code-type: #c4a8d0;
   color-scheme: dark;
 }
 
@@ -187,6 +198,22 @@ article[lang="ja"] { font-family: var(--serif); }
 .prose figure { margin: 2em auto; text-align: center; }
 .prose figure img { max-width: 100%; height: auto; filter: saturate(0.85); }
 .prose a { text-decoration: underline; text-decoration-color: var(--muted); text-underline-offset: 3px; }
+/* 코드 블록 (src/markdown.php의 ```): 고정폭 작은 글씨, 옅은 바탕. 10줄이 넘으면 접혀 있다가 누르면 펼쳐진다 (theme.js).
+   언어를 고른 코드는 public/code.js(highlight.js)가 색칠한다: 아래 .hljs-* 와 --code-* */
+.prose pre.code { margin: 24px 0; padding: 14px 16px; overflow-x: auto; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 12.5px; line-height: 1.7; text-align: left; text-indent: 0; white-space: pre; word-break: normal; tab-size: 4; color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); }
+.prose pre.code code { font: inherit; }
+.hljs-keyword, .hljs-literal, .hljs-selector-tag, .hljs-doctag { color: var(--code-keyword); }
+.hljs-string, .hljs-regexp, .hljs-symbol, .hljs-addition, .hljs-template-tag { color: var(--code-string); }
+.hljs-number, .hljs-variable.constant_, .hljs-bullet { color: var(--code-number); }
+.hljs-title, .hljs-section, .hljs-name, .hljs-selector-id, .hljs-selector-class { color: var(--code-title); }
+.hljs-type, .hljs-built_in, .hljs-attr, .hljs-attribute, .hljs-meta, .hljs-selector-attr, .hljs-selector-pseudo { color: var(--code-type); }
+.hljs-comment, .hljs-quote { color: var(--muted); font-style: italic; }
+.hljs-deletion { color: var(--alert); }
+.hljs-emphasis { font-style: italic; }
+.hljs-strong { font-weight: 600; }
+.prose pre.code.folded { max-height: calc(1.7em * 10 + 14px); overflow: hidden; cursor: pointer; -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent); mask-image: linear-gradient(to bottom, #000 55%, transparent); }
+.code-toggle { display: block; margin: -16px 0 24px; padding: 6px 0; font-size: 11.5px; color: var(--muted); }
+.code-toggle:hover { color: var(--ink); }
 .post-tags { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; margin-top: 40px; font-size: 12px; color: var(--muted); }
 .post-tags a:hover { color: var(--ink); }
 .post-admin { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 6px 16px; margin-top: 28px; font-size: 12px; color: var(--muted); }

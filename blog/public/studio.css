@@ -90,6 +90,12 @@ code { font-size: 0.92em; padding: 1px 4px; background: var(--hover); }
 .prose .math { font-family: ui-monospace, Menlo, monospace; font-size: 0.86em; color: var(--soft); } /* 편집기에서는 수식 원문(LaTeX)을 그대로 고친다 */
 .prose figure.demo { padding: 40px 16px; font-family: var(--sans); font-size: 13px; color: var(--soft); border: 1px dashed var(--muted); }
 .prose figure.demo figcaption::before { content: "움직이는 그림 · "; color: var(--muted); }
+.prose figure.code { margin: 1.2em 0; text-align: left; } /* 코드 칸 (editor.js의 codeBlock). 글 화면처럼 고정폭에 옅은 바탕 */
+.prose figure.code textarea { display: block; width: 100%; padding: 14px 16px; overflow-x: auto; overflow-y: hidden; font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13.5px; line-height: 1.7; tab-size: 4; color: var(--ink); background: color-mix(in srgb, var(--ink) 5%, transparent); border: 0; outline: none; resize: none; }
+.prose figure.code .code-lang { display: block; margin: 0 0 4px; padding: 0; font-family: var(--sans); font-size: 11.5px; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.prose figure.code .code-lang:hover, .prose figure.code .code-lang:focus { color: var(--ink); outline: none; }
+.prose figure.code textarea:focus { box-shadow: inset 0 0 0 1px var(--rule); }
+.prose figure.code textarea::placeholder { color: var(--muted); }
 .prose figure.uploading { padding: 36px; font-family: var(--sans); font-size: 13px; color: var(--muted); border: 1px dashed var(--muted); }
 .figure-remove { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; padding: 0; font-size: 16px; line-height: 1; color: var(--white); background: rgba(29, 29, 27, 0.75); border: 0; opacity: 0; transition: opacity 0.15s; }
 .prose figure:hover .figure-remove, .figure-remove:focus-visible { opacity: 1; }

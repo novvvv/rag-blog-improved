@@ -5,6 +5,7 @@
 //   임시저장: 버튼 · Ctrl+S · 30초마다 자동 (고친 게 있을 때, 아직 발행하지 않은 글만)
 //   발행: 발행 설정 창(언어 · 카테고리 · 공개 · 태그) → POST/PUT /api/posts → 글 화면으로 이동
 //   사진: 도구 막대 · 끌어다 놓기 · 붙여 넣기 → POST /api/uploads → 본문에 넣음
+//   코드: 도구 막대 '코드' → 본문 속 코드 칸(textarea). 저장할 때 ``` 줄로 감싼다
 // API 명세는 blog/README.md.
 
 const $ = (selector) => document.querySelector(selector);
@@ -26,6 +27,7 @@ const state = {
 
 const UPLOAD_SRC = /^\/uploads\/[0-9a-f]{32}\.(?:jpg|png|gif|webp)$/;
 const DEMOS = JSON.parse(document.getElementById("demo-names").textContent); // 움직이는 그림: 이름 → 설명 (src/markdown.php)
+const CODE_LANGS = JSON.parse(document.getElementById("code-langs").textContent); // 코드 칸 언어: 키 → 이름 (src/markdown.php)
 const MAX_TAGS = 10;
 const MAX_TAG_LENGTH = 20;
 
@@ -34,6 +36,7 @@ document.execCommand("defaultParagraphSeparator", false, "p"); // Enter = 새 <p
 document.execCommand("styleWithCSS", false, false);             // 굵게 = <b> (style 속성 대신 태그)
 titleInput.value = initial.title;
 editor.innerHTML = initial.html || "<p><br></p>";
+prepareCode(editor);
 prepareFigures(editor);
 resizeTitle();
 showCategory();
@@ -241,6 +244,8 @@ toolbar.addEventListener("click", (event) => {
     insertRuby();
   } else if (cmd === "hr") {
     document.execCommand("insertHorizontalRule");
+  } else if (cmd === "code") {
+    insertCode();
   } else {
     document.execCommand(cmd);
   }
@@ -341,6 +346,7 @@ $("#photo-input").addEventListener("change", (event) => {
 });
 
 editor.addEventListener("paste", (event) => {
+  if (event.target.closest?.("figure.code")) return; // 코드 칸에는 붙여 넣은 그대로
   const files = [...event.clipboardData.files].filter((file) => file.type.startsWith("image/"));
   event.preventDefault();
   if (files.length) { uploadFiles(files); return; }
@@ -418,6 +424,81 @@ function prepareFigures(root) {
   });
 }
 
+// ── 코드 칸 ───────────────────────────────────────────
+// 본문 속 코드는 글자처럼 고쳐지는 칸(textarea)이다. 그 안에서는 Enter가 줄바꿈, Tab이 띄어쓰기 4칸이고, 꾸밈 기호가 붙지 않는다.
+// 칸 위의 언어를 고르면 글 화면에서 그 언어로 색칠한다 (```java 로 저장). 새 칸은 마지막에 고른 언어로 시작한다.
+// 서버가 그린 <pre class="code">(src/markdown.php)를 열 때 이 칸으로 바꾸고, 저장할 때는 ``` 줄로 감싼다 (blockOf)
+function codeBlock(text = "", lang = "") {
+  const figure = document.createElement("figure");
+  figure.className = "code";
+  if (lang) figure.dataset.lang = lang;
+  const picker = document.createElement("select");
+  picker.className = "code-lang";
+  picker.setAttribute("aria-label", "코드 언어 (글 화면의 색칠)");
+  picker.append(new Option("언어 없음 · 색 없이", ""));
+  for (const [key, name] of Object.entries(CODE_LANGS)) picker.append(new Option(name, key));
+  if (lang && !Object.hasOwn(CODE_LANGS, lang)) picker.append(new Option(lang, lang)); // 목록에 없는 이름도 그대로 둔다
+  picker.value = lang;
+  picker.addEventListener("change", () => {
+    if (picker.value) figure.dataset.lang = picker.value; else delete figure.dataset.lang;
+    localStorage.setItem("code-lang", picker.value);
+    markDirty();
+  });
+  figure.append(picker);
+  const area = document.createElement("textarea");
+  area.value = text;
+  area.rows = 1;
+  area.wrap = "off";
+  area.spellcheck = false;
+  area.placeholder = "코드";
+  area.setAttribute("aria-label", "코드");
+  area.addEventListener("input", () => fitCode(area));
+  area.addEventListener("keydown", (event) => {
+    if (event.key !== "Tab" || event.shiftKey || event.isComposing) return;
+    event.preventDefault();
+    document.execCommand("insertText", false, "    ");
+  });
+  figure.append(area);
+  return figure;
+}
+
+function fitCode(area) {
+  area.style.height = "auto";
+  area.style.height = `${area.scrollHeight}px`;
+}
+
+function prepareCode(root) {
+  root.querySelectorAll("pre.code").forEach((pre) => pre.replaceWith(codeBlock(pre.textContent, pre.dataset.lang || "")));
+  root.querySelectorAll("figure.code textarea").forEach(fitCode);
+}
+
+// 커서 자리에 빈 코드 칸을 넣는다. 글자를 골라 두었으면 그 글자를 코드로 옮긴다. 빈 문단에 있으면 그 문단을 코드 칸으로 바꾼다
+function insertCode() {
+  const selection = getSelection();
+  let text = "";
+  if (selection.rangeCount && !selection.isCollapsed && editor.contains(selection.anchorNode)) {
+    text = selection.toString();
+    selection.deleteFromDocument();
+  }
+  const figure = codeBlock(text, localStorage.getItem("code-lang") || "");
+  let block = closestBlock();
+  while (block && block.parentElement !== editor) block = block.parentElement;
+  if (block?.tagName === "P" && !block.textContent.trim() && !block.querySelector("img")) {
+    block.replaceWith(figure);
+    if (!figure.nextElementSibling) {
+      const paragraph = document.createElement("p");
+      paragraph.append(document.createElement("br"));
+      figure.after(paragraph);
+    }
+  } else {
+    insertBlockAtCaret(figure);
+  }
+  prepareFigures(editor);
+  const area = figure.querySelector("textarea");
+  fitCode(area);
+  area.focus();
+}
+
 // 지금 커서가 있는 문단 뒤에 블록(사진 등)을 넣는다. 커서가 본문 밖이면 맨 끝에
 function insertBlockAtCaret(node) {
   let block = closestBlock();
@@ -463,6 +544,13 @@ function blockOf(node, out) {
     if (text) out.push(`${tag === "H3" || tag === "H4" ? "###" : "##"} ${text}`);
   } else if (tag === "HR") {
     out.push("---");
+  } else if (tag === "FIGURE" && node.classList.contains("code")) {
+    // 코드 칸: 글자 그대로 ``` 줄로 감싼다. 코드 안에 ``` 로 시작하는 줄이 있으면 그보다 긴 줄로 감싼다
+    const code = (node.querySelector("textarea")?.value ?? "").replace(/\s+$/, "");
+    if (code.trim()) {
+      const fence = "`".repeat(Math.max(2, ...(code.match(/^`+/gm) || []).map((run) => run.length)) + 1);
+      out.push(`${fence}${node.dataset.lang || ""}\n${code}\n${fence}`);
+    }
   } else if (tag === "FIGURE" && node.dataset.demo) {
     // 움직이는 그림 (src/markdown.php의 DEMOS). 편집기에서는 이름표 상자로 보이고, "::: 이름" 한 줄로 저장한다
     if (/^[a-z0-9-]+$/.test(node.dataset.demo)) out.push(`::: ${node.dataset.demo}`);
@@ -534,7 +622,7 @@ function escapeText(text) {
 
 // 줄 맨 앞이 블록 기호처럼 보이면 \ 를 붙여 글자로 남긴다 ("- 이건 목록이 아님" 처럼 쓴 경우)
 function lineStart(line) {
-  return /^(#|>|-|!|\d+\.)/.test(line) ? `\\${line}` : line;
+  return /^(#|>|-|!|\d+\.|```)/.test(line) ? `\\${line}` : line;
 }
 
 // ── 제목 · 글자 수 · 상태 ─────────────────────────────
@@ -584,8 +672,11 @@ function markDirty() {
 }
 
 function updateCount() {
-  const text = editor.innerText.replace(/×/g, "").replace(/\s+/g, "");
-  $("#char-count").textContent = `${text.length.toLocaleString()}자`;
+  // 코드 칸: 칸 안 글자는 innerText에 안 들어가고, 언어 고르기의 목록 글자는 들어가므로 따로 센다
+  const code = [...editor.querySelectorAll("figure.code textarea")].map((area) => area.value).join("");
+  const picker = [...editor.querySelectorAll("figure.code select")].map((select) => select.innerText).join("").replace(/\s+/g, "").length;
+  const text = (editor.innerText + code).replace(/×/g, "").replace(/\s+/g, "");
+  $("#char-count").textContent = `${(text.length - picker).toLocaleString()}자`;
   editor.classList.toggle("is-empty", !editor.innerText.trim() && !editor.querySelector("figure, hr"));
 }
 

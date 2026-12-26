@@ -72,3 +72,27 @@ if (clock) {
   setInterval(tick, 30 * 1000);
 }
 
+// 글 속 코드 블록 (src/markdown.php의 ```): 10줄이 넘으면 10줄까지만 보이고, 누르면 전체가 펼쳐진다.
+// 스크립트가 꺼져 있으면 처음부터 다 보인다
+const CODE_LINES = 10;
+document.querySelectorAll(".prose pre.code").forEach((pre) => {
+  const lines = pre.textContent.split("\n").length;
+  if (lines <= CODE_LINES) return;
+  const ja = document.documentElement.lang === "ja";
+  const button = document.createElement("button");
+  button.type = "button";
+  button.className = "code-toggle";
+  const fold = (folded) => {
+    pre.classList.toggle("folded", folded);
+    button.setAttribute("aria-expanded", String(!folded));
+    button.textContent = folded ? (ja ? `すべて表示 · ${lines}行` : `전체 보기 · ${lines}줄`) : (ja ? "閉じる" : "접기");
+  };
+  fold(true);
+  pre.addEventListener("click", () => { if (pre.classList.contains("folded")) fold(false); });
+  button.addEventListener("click", () => {
+    const folding = !pre.classList.contains("folded");
+    fold(folding);
+    if (folding && pre.getBoundingClientRect().top < 0) pre.scrollIntoView({ block: "start" }); // 접으면 코드 첫 줄로
+  });
+  pre.after(button);
+});
