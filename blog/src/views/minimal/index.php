@@ -1,7 +1,7 @@
 <?php
-/* 글 목록 (잡지의 'About' 지면처럼):
-   큰 제목 → 가운데 짧은 소개 → 두 단 양쪽 맞춤 소개글 → 카테고리 → 두 단 달별 글 목록.
-   ?category= 나 ?month= 로 좁혀 들어오면 소개글 없이 제목과 목록만 */
+/* 글 목록 (메인): 큰 제목 → 가운데 짧은 소개 → 카테고리 → 두 단 달별 글 목록.
+   소개글·논문·수상은 About 화면(about.php)에 따로 둔다.
+   ?category= 나 ?month= 로 좁혀 들어오면 짧은 소개 대신 글 수만 */
 $items = array_merge(...array_values($sections));
 usort($items, fn($a, $b) => [$b['created_at'], $b['id']] <=> [$a['created_at'], $a['id']]);
 $months = [];
@@ -19,29 +19,6 @@ $heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['catego
   <p class="intro">
     <?= INTRO_HTML[lang()]['tagline'] ?>
   </p>
-
-  <div class="prose about">
-    <div class="about-left">
-      <?php foreach (INTRO_HTML[lang()]['about'] as $paragraph): ?><p><?= $paragraph ?></p><?php endforeach /* 소개글은 src/i18n.php */ ?>
-    </div>
-    <div class="about-awards about-papers">
-      <h2>Papers</h2>
-      <ol>
-        <?php foreach (ABOUT_ME['papers'] as [$venue, $paper]): ?>
-          <li><span><?= h($venue) ?></span> <?= h($paper) ?></li>
-        <?php endforeach ?>
-      </ol>
-    </div>
-    <div class="about-awards">
-      <h2>Awards</h2>
-      <ol>
-        <?php foreach (ABOUT_ME['awards'] as [$year, $contest, $prize]): ?>
-          <li><span><?= h($year) ?></span> <?= h($contest) ?> <em><?= h($prize) ?></em></li>
-        <?php endforeach ?>
-      </ol>
-    </div>
-  </div>
-  </div>
 <?php endif ?>
 
 <nav class="filter" aria-label="<?= t('카테고리') ?>">

@@ -41,6 +41,15 @@ if ($method === 'GET' && $path === '/') {
         render('show', ['post' => $post, 'others' => other_posts($post), 'adjacent' => adjacent_posts($post)], 'posts', $post['title']);
     }
 
+// GET /about  소개글·논문·수상 (미니멀 디자인에만 있는 화면. 다른 디자인은 메뉴에 없고 주소로 와도 404)
+} elseif ($method === 'GET' && $path === '/about') {
+    if (is_file(__DIR__ . '/../src/views/' . design() . '/about.php')) {
+        render('about', [], 'about', 'About · doildev');
+    } else {
+        http_response_code(404);
+        render('not_found', [], 'posts', t('찾을 수 없음') . ' · doildev');
+    }
+
 // GET /chat  챗봇 화면
 } elseif ($method === 'GET' && $path === '/chat') {
     render('chat', [], 'chat', '챗봇 · doildev');

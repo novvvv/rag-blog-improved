@@ -1,6 +1,7 @@
 <?php /* 작은 가로 메뉴. 메인(index.php)은 큰 제목 바로 아래에, 다른 화면은 머리말(layout.php)에 넣는다. 한 화면에 한 번만 */ $navShown = true ?>
 <nav class="menu" aria-label="<?= t('메뉴') ?>">
   <a href="/"<?= $current === 'posts' ? ' aria-current="page"' : '' ?>><?= t('글') ?></a>
+  <a href="/about"<?= $current === 'about' ? ' aria-current="page"' : '' ?>>About</a>
   <?php if (chat_enabled()): ?><a href="/chat"<?= $current === 'chat' ? ' aria-current="page"' : '' ?>><?= t('챗봇') ?></a><?php endif ?>
   <?php if ($dashboard = admin_url()): ?><a href="<?= h($dashboard) ?>" target="_blank" rel="noopener"><?= t('대시보드') ?></a><?php endif ?>
   <?php if (is_admin()): ?><a href="/write"><?= t('글쓰기') ?></a><a href="/manage"><?= t('관리') ?></a><?php endif ?>

@@ -168,6 +168,7 @@ erDiagram
 |---|---|---|---|
 | GET | `/` | | 글 목록. `?category=study`, `?month=2026-09`, `?tag=해커톤` |
 | GET | `/posts/:id` | | 글 하나 (운영진은 비공개 글도) |
+| GET | `/about` | | 소개글 · 논문 · 수상 (미니멀 디자인만) |
 | GET | `/chat` · POST `/chat` | | 챗봇 화면 · 질문 (`{"question"}` → RAG 서버) |
 | GET · POST | `/filter` | | 보안 필터 상태 · 켜고 끄기 (시연용, `FILTER_SWITCH=1`일 때만) |
 | POST | `/settings` | | 디자인·테마 쿠키 저장 |
