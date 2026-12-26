@@ -23,7 +23,7 @@
 <?= $content ?>
     </main>
 
-    <footer class="site-footer">© <?= date('Y') ?> doildev<?php if (!is_admin() && writing_enabled()): ?> · <a href="/login"><?= t('관리') ?></a><?php endif ?></footer>
+    <footer class="site-footer">© <?= date('Y') ?> doildev</footer><?php /* 운영진 링크는 두지 않는다: /login, /manage 주소로 직접 */ ?>
 
 <?php require __DIR__ . '/../settings.php' ?>
     <script src="<?= asset('/theme.js') ?>"></script>

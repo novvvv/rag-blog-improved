@@ -4,7 +4,6 @@
   <a href="/about"<?= $current === 'about' ? ' aria-current="page"' : '' ?>>About</a>
   <?php if (chat_enabled()): ?><a href="/chat"<?= $current === 'chat' ? ' aria-current="page"' : '' ?>><?= t('챗봇') ?></a><?php endif ?>
   <?php if ($dashboard = admin_url()): ?><a href="<?= h($dashboard) ?>" target="_blank" rel="noopener"><?= t('대시보드') ?></a><?php endif ?>
-  <?php if (is_admin()): ?><a href="/write"><?= t('글쓰기') ?></a><a href="/manage"><?= t('관리') ?></a><?php endif ?>
   <a href="https://github.com/novvvv" target="_blank" rel="noopener">GitHub</a>
   <button id="theme" type="button" data-light="<?= t('라이트') ?>" data-dark="<?= t('다크') ?>" data-label="<?= t('%s 모드로 바꾸기') ?>"><?= $theme === 'dark' ? t('라이트') : t('다크') ?></button>
   <button id="open-settings" type="button" aria-haspopup="dialog"><?= t('설정') ?></button>

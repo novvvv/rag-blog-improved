@@ -18,8 +18,6 @@
       <nav>
         <a href="/"<?= $current === 'posts' ? ' class="current"' : '' ?>>글</a>
         <?php if (chat_enabled()): ?><a href="/chat"<?= $current === 'chat' ? ' class="current"' : '' ?>>챗봇</a><?php endif ?>
-        <?php if (is_admin()): ?><a href="/write">글쓰기</a><a href="/manage">관리</a><?php endif ?>
-        <?php if (!is_admin() && writing_enabled()): ?><a href="/login">운영진</a><?php endif ?>
       </nav>
       <button id="theme" class="theme" type="button"><?= $theme === 'dark' ? '라이트' : '다크' ?></button>
       <button id="open-settings" class="theme" type="button" aria-haspopup="dialog">설정</button>

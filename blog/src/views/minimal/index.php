@@ -1,6 +1,6 @@
 <?php
-/* 글 목록 (메인): 큰 제목 → 가운데 짧은 소개 → 카테고리 → 두 단 달별 글 목록.
-   소개글·논문·수상은 About 화면(about.php)에 따로 둔다.
+/* 글 목록 (메인): 큰 제목 → 가운데 짧은 소개 → 두 단 소개글 → 카테고리 → 두 단 달별 글 목록.
+   논문·수상은 About 화면(about.php)에 따로 둔다.
    ?category= 나 ?month= 로 좁혀 들어오면 짧은 소개 대신 글 수만 */
 $items = array_merge(...array_values($sections));
 usort($items, fn($a, $b) => [$b['created_at'], $b['id']] <=> [$a['created_at'], $a['id']]);
@@ -19,6 +19,10 @@ $heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['catego
   <p class="intro">
     <?= INTRO_HTML[lang()]['tagline'] ?>
   </p>
+
+  <div class="prose columns lead">
+    <?php foreach (INTRO_HTML[lang()]['about'] as $paragraph): ?><p><?= $paragraph ?></p><?php endforeach /* 소개글은 src/i18n.php (About 화면과 같은 글) */ ?>
+  </div>
 <?php endif ?>
 
 <nav class="filter" aria-label="<?= t('카테고리') ?>">
