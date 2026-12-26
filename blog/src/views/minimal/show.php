@@ -10,6 +10,6 @@
 </article>
 
 <nav class="pager" aria-label="<?= t('이전 글, 다음 글') ?>">
-  <?php if ($adjacent['older']): ?><a href="/posts/<?= $adjacent['older']['id'] ?>"><em><?= t('이전 글') ?></em><?= h($adjacent['older']['title']) ?></a><?php else: ?><span></span><?php endif ?>
-  <?php if ($adjacent['newer']): ?><a class="next" href="/posts/<?= $adjacent['newer']['id'] ?>"><em><?= t('다음 글') ?></em><?= h($adjacent['newer']['title']) ?></a><?php endif ?>
+  <?php if ($adjacent['older']): ?><a href="<?= h(post_url($adjacent['older'])) ?>"><em><?= t('이전 글') ?></em><?= h($adjacent['older']['title']) ?></a><?php else: ?><span></span><?php endif ?>
+  <?php if ($adjacent['newer']): ?><a class="next" href="<?= h(post_url($adjacent['newer'])) ?>"><em><?= t('다음 글') ?></em><?= h($adjacent['newer']['title']) ?></a><?php endif ?>
 </nav>

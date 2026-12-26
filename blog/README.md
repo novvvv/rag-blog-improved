@@ -43,12 +43,13 @@ flowchart LR
     M -->|"수정"| E["수정 편집기<br>/posts/:id/edit"]
     W -->|"임시저장 · 30초 자동"| D[("임시저장 글")]
     D -->|"목록에서 열기"| E
-    W -->|"발행 설정 → 발행"| P["글 화면<br>/posts/:id"]
+    W -->|"발행 설정 → 발행"| P["글 화면<br>/posts/:slug"]
     E -->|"수정 발행"| P
     P -->|"수정 · 삭제 (운영진만)"| E
     P -->|"#태그"| T["태그 목록<br>/?tag=태그"]
 ```
 
+- 발행한 글의 주소는 제목입니다 (`/posts/11월-해커톤-후기`). 처음 발행할 때 정하고, 나중에 제목을 고쳐도 바뀌지 않습니다.
 - 편집기 주소는 처음에 `/write` 이지만, 처음 저장하는 순간 `/posts/:id/edit` 로 바뀝니다. 새로고침해도 쓰던 글이 열립니다.
 - 임시저장 글을 발행하면 그 순간이 작성일이 됩니다. 목록에 새 글로 올라옵니다.
 - 이미 발행한 글은 임시저장으로 되돌릴 수 없습니다. 숨기려면 **비공개**로 바꿉니다(네이버 블로그와 같음).
@@ -67,12 +68,13 @@ erDiagram
         INTEGER id PK
         TEXT title "100자까지"
         TEXT body "제한된 마크다운, 5만 자까지"
-        TEXT page "카테고리: notice · study (+ 데모용 비공개 user_data · cartel)"
+        TEXT page "카테고리: notice · study · infra · cs · backend · cs_infra · project · observer · troubleshooting · algorithm · research (+ 데모용 비공개 user_data · cartel)"
         TEXT lang "ko | ja (CHECK)"
         TEXT status "published | draft (CHECK)"
         TEXT visibility "public | private (CHECK)"
         TEXT created_at "작성일 = 발행 시각"
         TEXT updated_at "마지막으로 고친 시각"
+        TEXT slug UK "글 주소 /posts/제목 (발행할 때 정함)"
     }
     tags {
         INTEGER id PK
@@ -98,7 +100,7 @@ erDiagram
 
 | 표 | 열 | 형식 · 제약 | 뜻 |
 |---|---|---|---|
-| `posts` | `id` | INTEGER PK AUTOINCREMENT | 글 번호. 주소 `/posts/:id` |
+| `posts` | `id` | INTEGER PK AUTOINCREMENT | 글 번호. 예전 주소 `/posts/:id` 는 아래 `slug` 주소로 301 |
 | | `title` | TEXT NOT NULL | 제목. 임시저장은 빈 제목 허용, 발행은 필수 |
 | | `body` | TEXT NOT NULL | 본문. [5. 본문 형식](#5-본문-형식)의 제한된 마크다운 |
 | | `page` | TEXT NOT NULL | 카테고리 키. 이름은 코드 상수 `CATEGORY_NAMES` |
@@ -107,6 +109,7 @@ erDiagram
 | | `visibility` | TEXT NOT NULL DEFAULT 'public', CHECK | `public` 전체 공개 / `private` 운영진만 |
 | | `created_at` | TEXT NOT NULL | 작성일. 임시저장 글은 발행하는 순간으로 바뀜 |
 | | `updated_at` | TEXT | 마지막 저장 시각 (글쓰기 전에 만든 더미 글은 NULL) |
+| | `slug` | TEXT UNIQUE (NULL 허용) | 글 주소 `/posts/:slug`. 처음 발행할 때 제목으로 만든다 (영어는 소문자, 글자·숫자 말고는 `-`, 겹치면 `-2`). 제목을 고쳐도 그대로. 임시저장 글은 NULL |
 | `tags` | `id`, `name` | `name` UNIQUE COLLATE NOCASE | 태그. `#`·쉼표 없이 20자까지 |
 | `post_tags` | `post_id`, `tag_id` | 복합 PK, 둘 다 FK | 글과 태그의 연결 |
 | `uploads` | `post_id` | FK NULL 허용 | 사진이 들어 있는 글. 없으면 NULL |
@@ -168,7 +171,7 @@ erDiagram
 |---|---|---|---|
 | GET | `/` | | 메인 (소개 · Notice · Recent). `?category=study`, `?month=2026-09`, `?tag=해커톤` 은 그 글 목록 |
 | GET | `/posts` | | 전체 글 (달별 목록) |
-| GET | `/posts/:id` | | 글 하나 (운영진은 비공개 글도) |
+| GET | `/posts/:slug` | | 글 하나 (운영진은 비공개 글도). 주소는 제목: `/posts/cs-backend-3-presigned-url에-대해서-설명해-주세요`. 예전 번호 주소 `/posts/:id` 는 이리로 301 |
 | GET | `/about` | | 소개글 · 논문 · 수상 (미니멀 디자인만) |
 | GET | `/chat` · POST `/chat` | | 챗봇 화면 · 질문 (`{"question"}` → RAG 서버) |
 | GET · POST | `/filter` | | 보안 필터 상태 · 켜고 끄기 (시연용, `FILTER_SWITCH=1`일 때만) |
@@ -200,7 +203,7 @@ erDiagram
 | `status` | string | ✓ | ✓ | `published` \| `draft`. 기본 `published` |
 | `tags` | string[] | ✓ | ✓ | 10개까지, 각 20자. 앞의 `#`은 떼고, 대소문자만 다른 중복은 하나로. 응답은 가나다순 |
 | `created_at`, `updated_at` | string | | ✓ | 작성일(발행 시각), 마지막 저장 |
-| `url` | string | | ✓ | 글 화면 주소 |
+| `url` | string | | ✓ | 글 화면 주소 (`/posts/:slug`. 임시저장 글은 `/posts/:id`) |
 
 ### POST `/api/posts` — 새 글
 
@@ -226,7 +229,7 @@ HTTP/1.1 201 Created
 {
   "id": 30, "title": "11월 해커톤 후기", "body": "…", "html": "<p><strong>24시간</strong> …</p>\n<figure>…</figure>\n",
   "category": "notice", "lang": "ko", "visibility": "public", "status": "published", "tags": ["해커톤", "후기"],
-  "created_at": "2026-11-30 12:27:41", "updated_at": "2026-11-30 12:27:41", "url": "/posts/30"
+  "created_at": "2026-11-30 12:27:41", "updated_at": "2026-11-30 12:27:41", "url": "/posts/11%EC%9B%94-%ED%95%B4%EC%BB%A4%ED%86%A4-%ED%9B%84%EA%B8%B0"
 }
 ```
 

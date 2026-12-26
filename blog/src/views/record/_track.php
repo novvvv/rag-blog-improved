@@ -3,7 +3,7 @@
 $item = $track['post'];
 ?>
 <li class="track">
-  <a class="track-link" href="/posts/<?= $item['id'] ?>">
+  <a class="track-link" href="<?= h(post_url($item)) ?>">
     <span class="track-no"><?= h($track['code']) ?></span>
     <span class="mini tone-<?= $item['id'] % 6 ?>" aria-hidden="true"></span>
     <span class="track-text">

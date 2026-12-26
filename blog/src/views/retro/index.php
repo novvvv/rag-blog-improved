@@ -23,7 +23,7 @@
         <li>
           <span class="icon file" aria-hidden="true"></span>
           <div class="text">
-            <a class="file-name" href="/posts/<?= $post['id'] ?>"><?= h($post['title']) ?></a>
+            <a class="file-name" href="<?= h(post_url($post)) ?>"><?= h($post['title']) ?></a>
             <p><?= h(summary($post['body'])) ?></p>
           </div>
           <time><?= format_date($post['created_at']) ?></time>

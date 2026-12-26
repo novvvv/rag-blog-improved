@@ -35,12 +35,16 @@ if ($method === 'GET' && $path === '/') {
 } elseif ($method === 'GET' && $path === '/posts') {
     render('index', ['sections' => posts_by_category(), 'filter' => ['all' => true]], 'posts', 'All Posts · doildev');
 
-// GET /posts/:id  글 하나. 방문객이 볼 수 없는 글(비공개 카테고리, 임시저장, 비공개)은 없는 글(404)로 처리한다
-} elseif ($method === 'GET' && preg_match('#^/posts/(\d+)$#', $path, $match)) {
-    $post = find_visible_post((int) $match[1]);
+// GET /posts/:slug  글 하나. 주소는 제목으로 만든 이름 (src/posts.php의 slugify)
+// 예전 번호 주소(/posts/31)는 새 주소로 영구 이동(301)시킨다: 공유한 링크와 검색 결과가 새 주소로 옮겨 간다
+// 방문객이 볼 수 없는 글(비공개 카테고리, 임시저장, 비공개)은 없는 글(404)로 처리한다
+} elseif ($method === 'GET' && preg_match('#^/posts/([^/]+)$#', $path, $match)) {
+    $post = find_visible_post(ctype_digit($match[1]) ? (int) $match[1] : $match[1]);
     if ($post === null) {
         http_response_code(404);
         render('not_found', [], 'posts', t('찾을 수 없음') . ' · doildev');
+    } elseif (ctype_digit($match[1]) && $post['slug'] !== null) {
+        header('Location: ' . post_url($post), true, 301);
     } else {
         render('show', ['post' => $post, 'others' => other_posts($post), 'adjacent' => adjacent_posts($post)], 'posts', $post['title']);
     }

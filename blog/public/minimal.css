@@ -100,6 +100,12 @@ article[lang="ja"] { font-family: var(--serif); }
 .post-title { font-family: var(--serif); font-size: clamp(24px, 4.4vw, 32px); line-height: 1.4; letter-spacing: -0.01em; text-transform: none; }
 .intro { max-width: 300px; margin: 0 auto; color: var(--soft); text-align: center; }
 .intro a { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+/* 카테고리 · 전체 글 · 달 · 태그 목록의 제목: 메인의 Notice · Recent 제목처럼 작게 */
+.list-head { margin-top: 56px; text-align: center; }
+.list-head h1 { margin: 0; font-family: var(--display); font-size: 13px; font-weight: 500; line-height: 1.75; letter-spacing: 0.16em; text-transform: uppercase; }
+.list-head p { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); }
+.list-head a:hover { color: var(--ink); }
+.list-empty { margin-top: 40px; font-size: 12px; color: var(--muted); text-align: center; }
 
 
 /* ── 카테고리 (src/views/minimal/_index.php) ─────────── */
@@ -114,21 +120,19 @@ article[lang="ja"] { font-family: var(--serif); }
 .index-open[aria-expanded="true"] { color: var(--ink); }
 .index-open[aria-expanded="true"] i::before { transform: translateY(3.5px) rotate(45deg); }
 .index-open[aria-expanded="true"] i::after { width: 100%; transform: translateY(-3.5px) rotate(-45deg); }
-.index { position: absolute; top: 54px; left: 28px; z-index: 10; padding: 6px 0 4px; background: var(--paper);
+.index { position: absolute; top: 52px; left: 28px; z-index: 10; padding: 4px 0; background: var(--paper);
   visibility: hidden; opacity: 0; clip-path: inset(0 0 100% 0);
   transition: clip-path 0.45s cubic-bezier(0.2, 0.7, 0.2, 1), opacity 0.3s, visibility 0s 0.45s; }
-.index.open { visibility: visible; opacity: 1; clip-path: inset(0 -40px -10px -40px); transition-delay: 0s; } /* 옆·아래 여유: 위첨자와 '지금' 선이 잘리지 않게 */
+.index.open { visibility: visible; opacity: 1; clip-path: inset(0 -20px -10px -20px); transition-delay: 0s; }
 .tree, .tree ol { margin: 0; padding: 0; list-style: none; }
-.tree > li + li { margin-top: 8px; }
-.tree ol { margin-top: 1px; padding-left: 16px; }
-.tree a { position: relative; font-family: var(--display); font-size: 20px; line-height: 1.35; color: var(--soft); transition: color 0.2s; }
-.tree ol a { font-size: 15px; font-style: italic; color: var(--muted); }
-.tree sup { margin-left: 3px; font-size: 10.5px; font-style: normal; letter-spacing: 0.04em; color: var(--muted); vertical-align: 0.9em; line-height: 0; font-variant-numeric: lining-nums; }
-.tree a:hover { color: var(--ink); text-decoration: none; }
-.tree a[aria-current="page"] { color: var(--ink); }
-.tree a[aria-current="page"]::before { content: ""; position: absolute; top: 50%; left: -14px; width: 8px; border-top: 1px solid var(--ink); } /* 지금 보는 곳 */
-.index.open .tree a { animation: rise 0.5s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(0.05s + var(--i) * 0.035s); }
-@keyframes rise { from { opacity: 0; transform: translateY(-4px); } }
+.tree li { line-height: 2; }
+.tree ol { padding-left: 12px; }
+.tree a { display: inline-block; font-size: 12.5px; letter-spacing: 0.04em; color: var(--muted); transition: color 0.2s; } /* 위 메뉴와 같은 글씨. inline-block이라야 떠오르는 움직임이 먹는다 */
+.tree ol a { font-size: 11.5px; }
+.tree a span { font-size: 0.9em; color: var(--muted); } /* 글 수: 지금 보는 카테고리여도 숫자는 회색 그대로 */
+.tree a:hover, .tree a[aria-current="page"] { color: var(--ink); text-decoration: none; }
+.index.open .tree a { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(0.04s + var(--i) * 0.025s); }
+@keyframes rise { from { opacity: 0; transform: translateY(-3px); } }
 
 /* ── 메인의 두 단: 공지 | 최근 글 ─────────────────── */
 .board { display: grid; grid-template-columns: 1fr 1fr; gap: 28px 32px; margin-top: 56px; text-align: left; }

@@ -17,7 +17,7 @@
     <div class="titlebar"><span class="box" aria-hidden="true"></span><h2>다른 <?= h(category_name($post['page'])) ?></h2></div>
     <ul class="window-body files compact">
       <?php foreach ($others as $other): ?>
-        <li><span class="icon file" aria-hidden="true"></span><a class="file-name" href="/posts/<?= $other['id'] ?>"><?= h($other['title']) ?></a></li>
+        <li><span class="icon file" aria-hidden="true"></span><a class="file-name" href="<?= h(post_url($other)) ?>"><?= h($other['title']) ?></a></li>
       <?php endforeach ?>
     </ul>
   </aside>

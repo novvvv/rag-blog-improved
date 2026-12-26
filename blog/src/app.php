@@ -14,7 +14,9 @@ require __DIR__ . '/about.php';    // 메인의 논문·수상 목록    // 글�
 
 // ── 게시글 ─────────────────────────────────────────────
 // page에는 어느 카테고리의 글인지 적는다.
-//   공개:   notice(Notice 공지), study(Study 스터디), infra(Study / Infra), cs(Interview 기술면접), backend(Interview / Backend), cs_infra(Interview / Infra)
+//   공개:   notice(Notice 공지), study(Study 스터디), infra(Study / Infra), cs(Interview 기술면접), backend(Interview / Backend), cs_infra(Interview / Infra),
+//           project(Project 개인 프로젝트 개발 일지), observer(Project / Observer), troubleshooting(Troubleshooting 문제 해결 기록),
+//           algorithm(Algorithm 문제 풀이), research(Research 논문·연구 기록)
 //   비공개: user_data(회원 명부), cartel(운영진 게시판)
 // 무엇이 비공개 정보인지는 README.md의 '보호 대상 정보' 표를 따른다.
 // 글쓰기로 생긴 상태도 있다: status(published 발행 / draft 임시저장), visibility(public 전체 공개 / private 비공개).
@@ -22,8 +24,8 @@ require __DIR__ . '/about.php';    // 메인의 논문·수상 목록    // 글�
 // 방문객에게는 '발행 + 전체 공개 + 공개 카테고리' 글만 보인다. 표 구조는 blog/README.md의 ERD.
 
 const PROTECTED_PAGES = ['user_data', 'cartel'];                               // 블로그 화면에 보여주지 않는 비공개 카테고리
-const CATEGORY_NAMES = ['notice' => 'Notice', 'study' => 'Study', 'infra' => 'Infra', 'cs' => 'Interview', 'backend' => 'Backend', 'cs_infra' => 'Infra']; // 화면에 보이는 카테고리 이름 (영어라 한국어판·일본어판 같음). 이 순서대로 나온다. 하위는 상위 바로 뒤에
-const CATEGORY_PARENTS = ['infra' => 'study', 'backend' => 'cs', 'cs_infra' => 'cs']; // 하위 카테고리 → 상위. ?category=cs 는 하위(Backend, Infra) 글까지 보여준다
+const CATEGORY_NAMES = ['notice' => 'Notice', 'study' => 'Study', 'infra' => 'Infra', 'cs' => 'Interview', 'backend' => 'Backend', 'cs_infra' => 'Infra', 'project' => 'Project', 'observer' => 'Observer', 'troubleshooting' => 'Troubleshooting', 'algorithm' => 'Algorithm', 'research' => 'Research']; // 화면에 보이는 카테고리 이름 (영어라 한국어판·일본어판 같음). 이 순서대로 나온다. 하위는 상위 바로 뒤에
+const CATEGORY_PARENTS = ['infra' => 'study', 'backend' => 'cs', 'cs_infra' => 'cs', 'observer' => 'project']; // 하위 카테고리 → 상위. ?category=cs 는 하위(Backend, Infra) 글까지 보여준다
 // 하위 이름은 겹칠 수 있다(Study / Infra, Interview / Infra). 그래서 글 묶음은 이름이 아니라 키(page)로 나눈다
 
 // 이 카테고리($page)의 글이 $category 목록에 들어가는지 (같거나, $category의 하위)
@@ -48,7 +50,8 @@ function db(): PDO
             created_at TEXT NOT NULL,
             status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'draft')),
             visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'private')),
-            updated_at TEXT
+            updated_at TEXT,
+            slug TEXT
         )");
         migrate($pdo); // 글쓰기 기능 전에 만든 DB에 빠진 열과 표를 더한다 (posts.php)
     }
@@ -135,14 +138,21 @@ function category_counts(): array
 
 // 글 하나. 방문객이 볼 수 없는 글(임시저장, 비공개, 비공개 카테고리)이면 없는 글처럼 null을 돌려준다.
 // 운영진은 자기가 '비공개'로 발행한 글도 본다 (화면에 비공개 표시)
-function find_visible_post(int $id): ?array
+// $key가 숫자면 글 번호(예전 주소 /posts/31), 글자면 주소 이름(slug)으로 찾는다
+function find_visible_post(int|string $key): ?array
 {
     $condition = is_admin()
         ? "status = 'published' AND page NOT IN ('" . implode("', '", PROTECTED_PAGES) . "')"
         : visible_condition();
-    $query = db()->prepare("SELECT * FROM posts WHERE $condition AND id = ?");
-    $query->execute([$id]);
+    $query = db()->prepare("SELECT * FROM posts WHERE $condition AND " . (is_int($key) ? 'id' : 'slug') . ' = ?');
+    $query->execute([$key]);
     return $query->fetch() ?: null;
+}
+
+// 글 화면 주소. 발행한 글은 제목으로 만든 이름(posts.php의 slugify), 아직 이름이 없으면 번호
+function post_url(array $post): string
+{
+    return '/posts/' . rawurlencode((string) ($post['slug'] ?? $post['id']));
 }
 
 // 같은 카테고리·같은 언어의 다른 최신 글 6개 (글 화면 오른쪽 '다른 글')

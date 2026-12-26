@@ -1,5 +1,5 @@
 """로컬 블로그를 정적 HTML로 떠서 site/ 에 넣는다 (Vercel 배포용). 보통은 tools/build_site.sh 가 부른다.
-   /            → index.html          /posts/N        → posts/N.html
+   /            → index.html          /posts/제목      → posts/제목.html
    /?category=x → category/x.html     /?month=YYYY-MM → month/YYYY-MM.html     /?tag=t → tag/t.html
    블로그 글만 담는다: 메뉴의 챗봇·대시보드, 로그인 링크, 디자인 고르기는 뺀다."""
 import os, re, sys, urllib.parse, urllib.request

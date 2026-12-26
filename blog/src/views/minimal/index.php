@@ -1,7 +1,7 @@
 <?php
 /* 메인: 큰 제목 → 가운데 짧은 소개 → 두 단 소개글 → 공지 | 최근 글 두 단.
    카테고리는 왼쪽 위 'Categories' 창(_index.php)에서 고른다. 논문·수상은 About 화면(about.php)
-   /posts(전체 글), ?category=, ?month=, ?tag= 로 들어오면 제목 · 글 수 · 두 단 달별 목록 */
+   /posts(전체 글), ?category=, ?month=, ?tag= 로 들어오면 작은 제목 · 글 수 · 두 단 달별 목록 (큰 제목은 메인만) */
 $items = array_merge(...array_values($sections));
 usort($items, fn($a, $b) => [$b['created_at'], $b['id']] <=> [$a['created_at'], $a['id']]);
 $months = [];
@@ -10,12 +10,15 @@ foreach ($items as $item) {
 }
 $heading = isset($filter['all']) ? 'All Posts' : (isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['category']) ? category_name($filter['category']) : (isset($filter['month']) ? format_month($filter['month']) : null)));
 ?>
-<h1 class="title"><?= $heading ? h($heading) : 'doildev' ?></h1>
-<?php if (!$heading) require __DIR__ . '/_nav.php' ?>
-
 <?php if ($heading): ?>
-  <p class="intro"><?= sprintf(t('글 %d개'), count($items)) ?><br><a href="/"><?= t('처음으로') ?></a></p>
+  <header class="list-head">
+    <h1><?= h($heading) ?></h1>
+    <p><?= sprintf(t('글 %d개'), count($items)) ?> · <a href="/"><?= t('처음으로') ?></a></p>
+  </header>
 <?php else: ?>
+  <h1 class="title">doildev</h1>
+  <?php require __DIR__ . '/_nav.php' ?>
+
   <p class="intro">
     <?= INTRO_HTML[lang()]['tagline'] ?>
   </p>
@@ -35,7 +38,7 @@ $heading = isset($filter['all']) ? 'All Posts' : (isset($filter['tag']) ? '#' . 
         <?php if ($list): ?>
           <ol>
             <?php foreach ($list as $item): ?>
-              <li><a href="/posts/<?= $item['id'] ?>"><?= h($item['title']) ?></a> <span><?= format_date($item['created_at']) ?></span></li>
+              <li><a href="<?= h(post_url($item)) ?>"><?= h($item['title']) ?></a> <span><?= format_date($item['created_at']) ?></span></li>
             <?php endforeach ?>
           </ol>
         <?php else: ?>
@@ -54,7 +57,7 @@ $heading = isset($filter['all']) ? 'All Posts' : (isset($filter['tag']) ? '#' . 
       <h2><?= format_month($month) ?></h2>
       <ol>
         <?php foreach ($list as $item): ?>
-          <li><a href="/posts/<?= $item['id'] ?>"><?= h($item['title']) ?></a> <span><?= h(category_name($item['page'])) ?></span></li>
+          <li><a href="<?= h(post_url($item)) ?>"><?= h($item['title']) ?></a> <span><?= h(category_name($item['page'])) ?></span></li>
         <?php endforeach ?>
       </ol>
     </section>
@@ -62,6 +65,6 @@ $heading = isset($filter['all']) ? 'All Posts' : (isset($filter['tag']) ? '#' . 
 </div>
 
 <?php if (!$items): ?>
-  <p class="intro"><?= t('아직 글이 없어요.') ?></p>
+  <p class="list-empty"><?= t('아직 글이 없어요.') ?></p>
 <?php endif ?>
 <?php endif ?>

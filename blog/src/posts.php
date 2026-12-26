@@ -5,6 +5,7 @@
 const POST_STATUSES = ['published' => '발행', 'draft' => '임시저장'];
 const VISIBILITIES = ['public' => '전체 공개', 'private' => '비공개'];
 const MAX_TITLE = 100;        // 글자
+const MAX_SLUG = 80;          // 글 주소(/posts/제목)에 쓰는 이름의 글자 수
 const MAX_BODY = 50000;       // 글자 (마크다운 기준)
 const MAX_TAGS = 10;
 const MAX_TAG_LENGTH = 20;
@@ -34,12 +35,18 @@ function migrate(PDO $pdo): void
         'visibility' => "ALTER TABLE posts ADD COLUMN visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'private'))",
         'updated_at' => 'ALTER TABLE posts ADD COLUMN updated_at TEXT',
         'lang' => "ALTER TABLE posts ADD COLUMN lang TEXT NOT NULL DEFAULT 'ko' CHECK (lang IN ('ko', 'ja'))", // 글의 언어: 한국어판·일본어판 목록이 따로 (기존 글은 한국어)
+        'slug' => 'ALTER TABLE posts ADD COLUMN slug TEXT', // 글 주소 /posts/제목. 발행할 때 정한다 (임시저장 글은 NULL)
     ];
     foreach ($add as $column => $sql) {
         if (!in_array($column, $columns, true)) {
             $pdo->exec($sql);
         }
     }
+    // 주소 이름이 없는 발행 글(이 열이 생기기 전 글, restore-posts.php로 넣은 글)에 이름을 붙인다
+    foreach ($pdo->query("SELECT id, title FROM posts WHERE slug IS NULL AND status = 'published' ORDER BY id")->fetchAll() as $row) {
+        assign_slug($pdo, (int) $row['id'], $row['title']);
+    }
+    $pdo->exec('CREATE UNIQUE INDEX IF NOT EXISTS posts_slug ON posts (slug)');
     $pdo->exec('CREATE TABLE IF NOT EXISTS tags (
         id INTEGER PRIMARY KEY AUTOINCREMENT,
         name TEXT NOT NULL UNIQUE COLLATE NOCASE
@@ -67,6 +74,37 @@ function migrate(PDO $pdo): void
 function now(): string
 {
     return date('Y-m-d H:i:s');
+}
+
+// ── 글 주소 ────────────────────────────────────────────
+// 글 주소는 번호가 아니라 제목: /posts/cs-backend-3-presigned-url에-대해서-설명해-주세요
+// 글자·숫자만 남기고 나머지는 '-'로 잇는다. 한글·일본어는 그대로, 영어는 소문자
+function slugify(string $title): string
+{
+    $slug = trim(preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '-', mb_strtolower($title)), '-');
+    $slug = trim(mb_substr($slug, 0, MAX_SLUG), '-');
+    if ($slug === '') {
+        return 'post';
+    }
+    return ctype_digit($slug) ? "post-$slug" : $slug; // 숫자뿐이면 예전 번호 주소(/posts/31)와 헷갈린다
+}
+
+// 처음 발행할 때 한 번만 정한다. 나중에 제목을 고쳐도 주소는 그대로 둔다 (바뀌면 공유한 링크와 검색 결과가 끊긴다).
+// 같은 이름이 이미 있으면 -2, -3 …을 붙인다
+function assign_slug(PDO $pdo, int $id, string $title): void
+{
+    $current = $pdo->prepare('SELECT slug FROM posts WHERE id = ?');
+    $current->execute([$id]);
+    if ($current->fetchColumn()) {
+        return;
+    }
+    $taken = $pdo->prepare('SELECT COUNT(*) FROM posts WHERE slug = ? AND id != ?');
+    $base = slugify($title);
+    $slug = $base;
+    for ($n = 2; $taken->execute([$slug, $id]) && $taken->fetchColumn() > 0; $n++) {
+        $slug = "$base-$n";
+    }
+    $pdo->prepare('UPDATE posts SET slug = ? WHERE id = ? AND slug IS NULL')->execute([$slug, $id]);
 }
 
 // ── 읽기 ──────────────────────────────────────────────
@@ -114,7 +152,7 @@ function post_resource(array $post): array
         'tags' => post_tags((int) $post['id']),
         'created_at' => $post['created_at'],
         'updated_at' => $post['updated_at'],
-        'url' => '/posts/' . $post['id'],
+        'url' => post_url($post),
     ];
 }
 
@@ -220,6 +258,9 @@ function save_post(?int $id, array $data): int
             $createdAt = $before['status'] === 'draft' && $data['status'] === 'published' ? $now : $before['created_at'];
             $update = $pdo->prepare('UPDATE posts SET title = ?, body = ?, page = ?, lang = ?, status = ?, visibility = ?, created_at = ?, updated_at = ? WHERE id = ?');
             $update->execute([$data['title'], $data['body'], $data['page'], $data['lang'], $data['status'], $data['visibility'], $createdAt, $now, $id]);
+        }
+        if ($data['status'] === 'published') {
+            assign_slug($pdo, $id, $data['title']);
         }
 
         // 태그: 이 글의 연결을 지우고 다시 단다. 이제 아무 글도 안 쓰는 태그는 지운다

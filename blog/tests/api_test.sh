@@ -66,13 +66,25 @@ BODY=$(python3 -c "import json; print(json.dumps({'title':'시험 글','body':'#
 check "임시저장 글 발행 → 200" 200 "$(api PUT "/api/posts/$DRAFT" "$BODY")"
 check "발행 상태" published "$(json "d['status']")"
 check "태그 중복·# 정리" "['둘째', '시험태그']" "$(json "d['tags']")"
-check "방문객이 글을 봄" 200 "$(status "$B/posts/$DRAFT")"
+URL=$(json "d['url']")
+check "글 주소는 제목" /posts/%EC%8B%9C%ED%97%98-%EA%B8%80 "$URL"
+check "예전 번호 주소 → 301" 301 "$(status "$B/posts/$DRAFT")"
+check "301은 제목 주소로" "$B$URL" "$(curl -s -o /dev/null -w '%{redirect_url}' "$B/posts/$DRAFT")"
+check "방문객이 글을 봄" 200 "$(status "$B$URL")"
 check "굵게가 그려짐" yes "$(contains '<strong>굵게</strong>')"
 check "사진이 그려짐" yes "$(contains "<img src=\"$PHOTO\"")"
 check "<script>는 글자로만 나옴" yes "$(contains '&lt;script&gt;alert(1)&lt;/script&gt;')"
 check "태그 링크" yes "$(contains '/?tag=%EC%8B%9C%ED%97%98%ED%83%9C%EA%B7%B8')"
 check "태그로 글 목록" 200 "$(status "$B/?tag=%EC%8B%9C%ED%97%98%ED%83%9C%EA%B7%B8")"
 check "태그 목록에 이 글" yes "$(contains '시험 글')"
+check "제목이 같은 글 → 201" 201 "$(api POST /api/posts '{"title":"시험 글!","body":"둘째"}')"
+SAME=$(json "d['id']")
+check "주소 뒤에 -2" /posts/%EC%8B%9C%ED%97%98-%EA%B8%80-2 "$(json "d['url']")"
+check "제목을 고쳐도 주소는 그대로" /posts/%EC%8B%9C%ED%97%98-%EA%B8%80-2 "$(api PUT "/api/posts/$SAME" '{"title":"바꾼 제목","body":"둘째"}' >/dev/null; json "d['url']")"
+check "숫자뿐인 제목" /posts/post-2026 "$(api POST /api/posts '{"title":"2026","body":"숫자"}' >/dev/null; json "d['url']")"
+NUM=$(json "d['id']")
+check "숫자 제목 글이 열림" 200 "$(status "$B/posts/post-2026")"
+api DELETE "/api/posts/$SAME" >/dev/null; api DELETE "/api/posts/$NUM" >/dev/null
 check "발행한 글을 임시저장으로 → 409" 409 "$(api PUT "/api/posts/$DRAFT" "$(echo "$BODY" | sed 's/"published"/"draft"/')")"
 
 echo "검사"
@@ -86,7 +98,7 @@ echo "비공개 글"
 check "비공개로 발행 → 201" 201 "$(api POST /api/posts '{"title":"비공개 시험","body":"운영진만","visibility":"private"}')"
 PRIVATE=$(json "d['id']")
 check "방문객에게 404" 404 "$(status "$B/posts/$PRIVATE")"
-check "운영진에게는 보임" 200 "$(status -b "$JAR" "$B/posts/$PRIVATE")"
+check "운영진에게는 보임" 200 "$(status -L -b "$JAR" "$B/posts/$PRIVATE")"
 check "비공개 표시" yes "$(contains '비공개 글')"
 check "목록에는 안 나옴" no "$(status "$B/" >/dev/null; contains '비공개 시험')"
 
@@ -98,7 +110,7 @@ check "글의 언어" ja "$(json "d['lang']")"
 check "한국어판 목록에는 안 나옴" no "$(status "$B/?category=study" >/dev/null; contains '日本語の試験')"
 check "일본어판 목록에 나옴" yes "$(status -b 'lang=ja' "$B/?category=study" >/dev/null; contains '日本語の試験')"
 check "일본어판 목록에 한국어 글은 없음" no "$(status -b 'lang=ja' "$B/" >/dev/null; contains '시험 글')"
-check "한국어판에서 주소로 바로 열면 보임" 200 "$(status "$B/posts/$JA")"
+check "한국어판에서 주소로 바로 열면 보임" 200 "$(status -L "$B/posts/$JA")"
 check "그 글은 일본어로 표시" yes "$(contains '<article lang="ja"')"
 check "API로 삭제 → 204" 204 "$(api DELETE "/api/posts/$JA")"
 
@@ -106,6 +118,7 @@ echo "삭제"
 check "CSRF 없이 삭제 폼 → 403" 403 "$(status -b "$JAR" -X POST "$B/posts/$PRIVATE/delete")"
 check "API로 삭제 → 204" 204 "$(api DELETE "/api/posts/$DRAFT")"
 check "지운 글 404" 404 "$(status "$B/posts/$DRAFT")"
+check "지운 글의 제목 주소도 404" 404 "$(status "$B$URL")"
 check "글의 사진도 지워짐" 404 "$(status "$B$PHOTO")"
 check "폼으로 삭제 → 303" 303 "$(status -b "$JAR" -d "csrf=$CSRF" "$B/posts/$PRIVATE/delete")"
 

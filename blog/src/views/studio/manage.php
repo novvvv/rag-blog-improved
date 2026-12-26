@@ -11,7 +11,7 @@ $row = function (array $item): void { ?>
     <time class="m-date" datetime="<?= h(substr($item['created_at'], 0, 10)) ?>"><?= h(format_date($item['created_at'])) ?></time>
     <div class="m-main">
       <?php $title = $item['title'] !== '' ? $item['title'] : '제목 없음'; ?>
-      <a class="m-title" href="<?= $kind === 'draft' ? '/posts/' . (int) $item['id'] . '/edit' : '/posts/' . (int) $item['id'] ?>"><?= h($title) ?></a>
+      <a class="m-title" href="<?= $kind === 'draft' ? '/posts/' . (int) $item['id'] . '/edit' : h(post_url($item)) ?>"><?= h($title) ?></a>
       <p class="m-meta">
         <?php if ($kind === 'draft'): ?><span class="m-tag m-tag-draft">임시저장</span><?php elseif ($kind === 'private'): ?><span class="m-tag m-tag-private">비공개</span><?php endif ?>
         <?php if ($item['lang'] === 'ja'): ?><span lang="ja">日本語</span><?php endif ?>
@@ -22,7 +22,7 @@ $row = function (array $item): void { ?>
     </div>
     <div class="m-actions">
       <a href="/posts/<?= (int) $item['id'] ?>/edit">수정</a>
-      <?php if ($kind !== 'draft'): ?><a href="/posts/<?= (int) $item['id'] ?>">보기</a><?php endif ?>
+      <?php if ($kind !== 'draft'): ?><a href="<?= h(post_url($item)) ?>">보기</a><?php endif ?>
       <form method="post" action="/posts/<?= (int) $item['id'] ?>/delete" onsubmit="return confirm('이 글을 지울까요? 되돌릴 수 없습니다.')">
         <?= csrf_field() ?><input type="hidden" name="back" value="/manage">
         <button type="submit">삭제</button>
