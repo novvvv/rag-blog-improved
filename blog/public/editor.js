@@ -28,6 +28,7 @@ const state = {
 const UPLOAD_SRC = /^\/uploads\/[0-9a-f]{32}\.(?:jpg|png|gif|webp)$/;
 const DEMOS = JSON.parse(document.getElementById("demo-names").textContent); // 움직이는 그림: 이름 → 설명 (src/markdown.php)
 const CODE_LANGS = JSON.parse(document.getElementById("code-langs").textContent); // 코드 칸 언어: 키 → 이름 (src/markdown.php)
+const CODE_FOLD_LINES = 10; // 코드 칸을 접을 수 있는 줄 수. 글 화면(public/theme.js)과 같은 기준
 const MAX_TAGS = 10;
 const MAX_TAG_LENGTH = 20;
 
@@ -38,6 +39,7 @@ titleInput.value = initial.title;
 editor.innerHTML = initial.html || "<p><br></p>";
 prepareCode(editor);
 prepareFigures(editor);
+ensureTrailingParagraph();
 resizeTitle();
 showCategory();
 updateCount();
@@ -427,6 +429,8 @@ function prepareFigures(root) {
 // ── 코드 칸 ───────────────────────────────────────────
 // 본문 속 코드는 글자처럼 고쳐지는 칸(textarea)이다. 그 안에서는 Enter가 줄바꿈, Tab이 띄어쓰기 4칸이고, 꾸밈 기호가 붙지 않는다.
 // 칸 위의 언어를 고르면 글 화면에서 그 언어로 색칠한다 (```java 로 저장). 새 칸은 마지막에 고른 언어로 시작한다.
+// 10줄이 넘으면 칸 아래 '접기'로 10줄 높이로 줄일 수 있다 (접힌 칸은 안에서 굴려 본다). 글을 열 때 긴 코드는 접혀 있다.
+// 칸의 맨 끝에서 ↓ 를 누르면 아래 문단으로, 맨 앞에서 ↑ 를 누르면 위 문단으로 나간다
 // 서버가 그린 <pre class="code">(src/markdown.php)를 열 때 이 칸으로 바꾸고, 저장할 때는 ``` 줄로 감싼다 (blockOf)
 function codeBlock(text = "", lang = "") {
   const figure = document.createElement("figure");
@@ -452,14 +456,68 @@ function codeBlock(text = "", lang = "") {
   area.spellcheck = false;
   area.placeholder = "코드";
   area.setAttribute("aria-label", "코드");
-  area.addEventListener("input", () => fitCode(area));
+  area.addEventListener("input", () => { fitCode(area); updateFold(figure); });
   area.addEventListener("keydown", (event) => {
-    if (event.key !== "Tab" || event.shiftKey || event.isComposing) return;
-    event.preventDefault();
-    document.execCommand("insertText", false, "    ");
+    if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+    const atEnd = area.selectionStart === area.value.length && area.selectionEnd === area.value.length;
+    if (event.key === "Tab" && !event.shiftKey) {
+      event.preventDefault();
+      document.execCommand("insertText", false, "    ");
+    } else if (event.key === "ArrowDown" && atEnd) {
+      event.preventDefault();
+      leaveCode(figure, "after");
+    } else if (event.key === "ArrowUp" && area.selectionEnd === 0) {
+      event.preventDefault();
+      leaveCode(figure, "before");
+    }
   });
-  figure.append(area);
+  const fold = document.createElement("button");
+  fold.type = "button";
+  fold.className = "code-fold";
+  fold.addEventListener("click", () => {
+    figure.classList.toggle("folded");
+    updateFold(figure);
+    if (figure.getBoundingClientRect().top < 0) figure.scrollIntoView({ block: "start" }); // 접으면 코드 첫 줄로
+  });
+  figure.append(area, fold);
   return figure;
+}
+
+// 줄 수에 맞춰 '전체 보기 · N줄 / 접기'를 보이거나 숨긴다
+function updateFold(figure) {
+  const lines = figure.querySelector("textarea").value.split("\n").length;
+  const fold = figure.querySelector(".code-fold");
+  if (lines <= CODE_FOLD_LINES) figure.classList.remove("folded");
+  fold.hidden = lines <= CODE_FOLD_LINES;
+  fold.textContent = figure.classList.contains("folded") ? `전체 보기 · ${lines}줄` : "접기";
+  fold.setAttribute("aria-expanded", String(!figure.classList.contains("folded")));
+}
+
+// 코드 칸 밖 위·아래 문단으로 커서를 옮긴다. 그쪽에 글 쓸 문단이 없으면 빈 문단을 만든다
+function leaveCode(figure, side) {
+  let target = side === "after" ? figure.nextElementSibling : figure.previousElementSibling;
+  if (!target || !["P", "H2", "H3", "BLOCKQUOTE", "UL", "OL"].includes(target.tagName)) {
+    target = document.createElement("p");
+    target.append(document.createElement("br"));
+    if (side === "after") figure.after(target); else figure.before(target);
+  }
+  editor.focus();
+  const range = document.createRange();
+  range.selectNodeContents(target);
+  range.collapse(side === "after");
+  const selection = getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+// 본문 맨 끝이 코드 칸·사진·구분선이면 그 아래에 글을 이어 쓸 수 없으므로 빈 문단을 하나 둔다 (빈 문단은 저장되지 않는다)
+function ensureTrailingParagraph() {
+  const last = editor.lastElementChild;
+  if (last && ["FIGURE", "HR"].includes(last.tagName)) {
+    const paragraph = document.createElement("p");
+    paragraph.append(document.createElement("br"));
+    editor.append(paragraph);
+  }
 }
 
 function fitCode(area) {
@@ -468,8 +526,12 @@ function fitCode(area) {
 }
 
 function prepareCode(root) {
-  root.querySelectorAll("pre.code").forEach((pre) => pre.replaceWith(codeBlock(pre.textContent, pre.dataset.lang || "")));
-  root.querySelectorAll("figure.code textarea").forEach(fitCode);
+  root.querySelectorAll("pre.code").forEach((pre) => {
+    const figure = codeBlock(pre.textContent, pre.dataset.lang || "");
+    figure.classList.add("folded"); // 긴 코드는 접힌 채로 연다 (10줄 이하면 updateFold가 푼다)
+    pre.replaceWith(figure);
+  });
+  root.querySelectorAll("figure.code").forEach((figure) => { fitCode(figure.querySelector("textarea")); updateFold(figure); });
 }
 
 // 커서 자리에 빈 코드 칸을 넣는다. 글자를 골라 두었으면 그 글자를 코드로 옮긴다. 빈 문단에 있으면 그 문단을 코드 칸으로 바꾼다
@@ -496,6 +558,7 @@ function insertCode() {
   prepareFigures(editor);
   const area = figure.querySelector("textarea");
   fitCode(area);
+  updateFold(figure);
   area.focus();
 }
 
@@ -632,6 +695,7 @@ titleInput.addEventListener("keydown", (event) => {
 });
 editor.addEventListener("input", () => {
   if (!editor.firstElementChild) editor.innerHTML = "<p><br></p>";
+  ensureTrailingParagraph();
   convertDemoLines();
   markDirty();
 });
@@ -674,7 +738,7 @@ function markDirty() {
 function updateCount() {
   // 코드 칸: 칸 안 글자는 innerText에 안 들어가고, 언어 고르기의 목록 글자는 들어가므로 따로 센다
   const code = [...editor.querySelectorAll("figure.code textarea")].map((area) => area.value).join("");
-  const picker = [...editor.querySelectorAll("figure.code select")].map((select) => select.innerText).join("").replace(/\s+/g, "").length;
+  const picker = [...editor.querySelectorAll("figure.code select, figure.code .code-fold")].map((element) => element.innerText).join("").replace(/\s+/g, "").length;
   const text = (editor.innerText + code).replace(/×/g, "").replace(/\s+/g, "");
   $("#char-count").textContent = `${(text.length - picker).toLocaleString()}자`;
   editor.classList.toggle("is-empty", !editor.innerText.trim() && !editor.querySelector("figure, hr"));
