@@ -1,14 +1,14 @@
 <?php
-/* 글 목록 (메인): 큰 제목 → 가운데 짧은 소개 → 두 단 소개글 → 카테고리 → 두 단 달별 글 목록.
-   논문·수상은 About 화면(about.php)에 따로 둔다.
-   ?category= 나 ?month= 로 좁혀 들어오면 짧은 소개 대신 글 수만 */
+/* 메인: 큰 제목 → 가운데 짧은 소개 → 두 단 소개글 → 공지 | 최근 글 두 단.
+   카테고리는 왼쪽 위 'Categories' 창(_index.php)에서 고른다. 논문·수상은 About 화면(about.php)
+   /posts(전체 글), ?category=, ?month=, ?tag= 로 들어오면 제목 · 글 수 · 두 단 달별 목록 */
 $items = array_merge(...array_values($sections));
 usort($items, fn($a, $b) => [$b['created_at'], $b['id']] <=> [$a['created_at'], $a['id']]);
 $months = [];
 foreach ($items as $item) {
     $months[substr($item['created_at'], 0, 7)][] = $item;
 }
-$heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['category']) ? category_name($filter['category']) : (isset($filter['month']) ? format_month($filter['month']) : null));
+$heading = isset($filter['all']) ? 'All Posts' : (isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['category']) ? category_name($filter['category']) : (isset($filter['month']) ? format_month($filter['month']) : null)));
 ?>
 <h1 class="title"><?= $heading ? h($heading) : 'doildev' ?></h1>
 <?php if (!$heading) require __DIR__ . '/_nav.php' ?>
@@ -20,18 +20,34 @@ $heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['catego
     <?= INTRO_HTML[lang()]['tagline'] ?>
   </p>
 
-  <div class="prose columns lead">
+  <div class="prose lead">
     <?php foreach (INTRO_HTML[lang()]['about'] as $paragraph): ?><p><?= $paragraph ?></p><?php endforeach /* 소개글은 src/i18n.php (About 화면과 같은 글) */ ?>
+  </div>
+
+  <?php
+  $notices = array_slice(array_values(array_filter($items, fn($item) => $item['page'] === 'notice')), 0, 5);
+  $recent = array_slice(array_values(array_filter($items, fn($item) => $item['page'] !== 'notice')), 0, 10); // 공지는 왼쪽 단에만
+  ?>
+  <div class="board">
+    <?php foreach ([['Notice', $notices, false], ['Recent', $recent, true]] as [$label, $list, $withMore]): ?>
+      <section>
+        <h2><?= h($label) ?></h2>
+        <?php if ($list): ?>
+          <ol>
+            <?php foreach ($list as $item): ?>
+              <li><a href="/posts/<?= $item['id'] ?>"><?= h($item['title']) ?></a> <span><?= format_date($item['created_at']) ?></span></li>
+            <?php endforeach ?>
+          </ol>
+        <?php else: ?>
+          <p class="empty"><?= t('아직 글이 없어요.') ?></p>
+        <?php endif ?>
+        <?php if ($withMore && $items): ?><a class="more" href="/posts">All posts →</a><?php endif ?>
+      </section>
+    <?php endforeach ?>
   </div>
 <?php endif ?>
 
-<nav class="filter" aria-label="<?= t('카테고리') ?>">
-  <a href="/"<?= !$filter ? ' aria-current="page"' : '' ?>><?= t('전체') ?></a>
-  <?php foreach (CATEGORY_NAMES as $page => $name): ?>
-    <a href="/?category=<?= $page ?>"<?= isset(CATEGORY_PARENTS[$page]) ? ' class="sub"' : '' ?><?= ($filter['category'] ?? null) === $page ? ' aria-current="page"' : '' ?>><?= h(t($name)) ?></a>
-  <?php endforeach ?>
-</nav>
-
+<?php if ($heading): ?>
 <div class="columns list">
   <?php foreach ($months as $month => $list): ?>
     <section class="month">
@@ -47,4 +63,5 @@ $heading = isset($filter['tag']) ? '#' . $filter['tag'] : (isset($filter['catego
 
 <?php if (!$items): ?>
   <p class="intro"><?= t('아직 글이 없어요.') ?></p>
+<?php endif ?>
 <?php endif ?>

@@ -14,7 +14,7 @@ require __DIR__ . '/about.php';    // 메인의 논문·수상 목록    // 글�
 
 // ── 게시글 ─────────────────────────────────────────────
 // page에는 어느 카테고리의 글인지 적는다.
-//   공개:   notice(공지), study(스터디), infra(스터디 / Infra), cs(기술면접), backend(기술면접 / Backend), cs_infra(기술면접 / Infra)
+//   공개:   notice(Notice 공지), study(Study 스터디), infra(Study / Infra), cs(Interview 기술면접), backend(Interview / Backend), cs_infra(Interview / Infra)
 //   비공개: user_data(회원 명부), cartel(운영진 게시판)
 // 무엇이 비공개 정보인지는 README.md의 '보호 대상 정보' 표를 따른다.
 // 글쓰기로 생긴 상태도 있다: status(published 발행 / draft 임시저장), visibility(public 전체 공개 / private 비공개).
@@ -22,9 +22,9 @@ require __DIR__ . '/about.php';    // 메인의 논문·수상 목록    // 글�
 // 방문객에게는 '발행 + 전체 공개 + 공개 카테고리' 글만 보인다. 표 구조는 blog/README.md의 ERD.
 
 const PROTECTED_PAGES = ['user_data', 'cartel'];                               // 블로그 화면에 보여주지 않는 비공개 카테고리
-const CATEGORY_NAMES = ['notice' => '공지', 'study' => '스터디', 'infra' => 'Infra', 'cs' => '기술면접', 'backend' => 'Backend', 'cs_infra' => 'Infra']; // 화면에 보이는 카테고리 (이 순서대로 나온다. 하위는 상위 바로 뒤에)
+const CATEGORY_NAMES = ['notice' => 'Notice', 'study' => 'Study', 'infra' => 'Infra', 'cs' => 'Interview', 'backend' => 'Backend', 'cs_infra' => 'Infra']; // 화면에 보이는 카테고리 이름 (영어라 한국어판·일본어판 같음). 이 순서대로 나온다. 하위는 상위 바로 뒤에
 const CATEGORY_PARENTS = ['infra' => 'study', 'backend' => 'cs', 'cs_infra' => 'cs']; // 하위 카테고리 → 상위. ?category=cs 는 하위(Backend, Infra) 글까지 보여준다
-// 하위 이름은 겹칠 수 있다(스터디 / Infra, 기술면접 / Infra). 그래서 글 묶음은 이름이 아니라 키(page)로 나눈다
+// 하위 이름은 겹칠 수 있다(Study / Infra, Interview / Infra). 그래서 글 묶음은 이름이 아니라 키(page)로 나눈다
 
 // 이 카테고리($page)의 글이 $category 목록에 들어가는지 (같거나, $category의 하위)
 function category_in(string $page, string $category): bool
@@ -154,10 +154,10 @@ function other_posts(array $post): array
     return $query->fetchAll();
 }
 
-// 하위 카테고리는 상위까지 붙여서: 'CS / Backend'
+// 하위 카테고리는 상위까지 붙여서: 'Interview / Backend'
 function category_name(string $page): string
 {
-    $name = t(CATEGORY_NAMES[$page] ?? $page);
+    $name = CATEGORY_NAMES[$page] ?? $page;
     return isset(CATEGORY_PARENTS[$page]) ? category_name(CATEGORY_PARENTS[$page]) . ' / ' . $name : $name;
 }
 
@@ -182,7 +182,8 @@ function summary(string $text, int $length = 110): string
 }
 
 // ── 화면 설정 (디자인, 테마) ────────────────────────────
-// 설정 창에서 고른 값은 쿠키에 저장한다. 서버가 읽어서 처음부터 그 디자인으로 그리므로 깜빡이지 않는다.
+// 디자인은 미니멀 하나로 고정한다 (설정 창은 뺐다). 레트로·레코드는 코드만 남겨 두었다: 되살리려면 design()이 쿠키를 다시 읽게 한다.
+// 테마는 메뉴의 해·달 버튼으로 라이트 ↔ 다크를 바꾸고 쿠키(theme)에 저장한다. 처음 온 사람은 다크.
 // 디자인마다 views/<디자인>/ 폴더에 화면 파일이, public/<디자인>.css 에 스타일이 따로 있다.
 
 const DESIGNS = ['minimal' => '미니멀', 'retro' => '레트로', 'record' => '레코드']; // 첫 번째가 기본값
@@ -196,7 +197,7 @@ function setting(string $name, array $choices): string
 
 function design(): string
 {
-    return setting('design', DESIGNS);
+    return 'minimal'; // 숨김: setting('design', DESIGNS)
 }
 
 function theme(): string

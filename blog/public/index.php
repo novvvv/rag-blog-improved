@@ -31,6 +31,10 @@ if ($method === 'GET' && $path === '/') {
     $filter = list_filter($_GET);
     render('index', ['sections' => posts_by_category($filter), 'filter' => $filter], 'posts');
 
+// GET /posts  전체 글 (달별 목록). 메인은 Notice · Recent만 보여 주고, 카테고리 창의 'All'이 여기로 온다
+} elseif ($method === 'GET' && $path === '/posts') {
+    render('index', ['sections' => posts_by_category(), 'filter' => ['all' => true]], 'posts', 'All Posts · doildev');
+
 // GET /posts/:id  글 하나. 방문객이 볼 수 없는 글(비공개 카테고리, 임시저장, 비공개)은 없는 글(404)로 처리한다
 } elseif ($method === 'GET' && preg_match('#^/posts/(\d+)$#', $path, $match)) {
     $post = find_visible_post((int) $match[1]);

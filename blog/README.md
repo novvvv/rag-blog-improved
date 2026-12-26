@@ -166,12 +166,13 @@ erDiagram
 
 | 메서드 | 주소 | 로그인 | 하는 일 |
 |---|---|---|---|
-| GET | `/` | | 글 목록. `?category=study`, `?month=2026-09`, `?tag=해커톤` |
+| GET | `/` | | 메인 (소개 · Notice · Recent). `?category=study`, `?month=2026-09`, `?tag=해커톤` 은 그 글 목록 |
+| GET | `/posts` | | 전체 글 (달별 목록) |
 | GET | `/posts/:id` | | 글 하나 (운영진은 비공개 글도) |
 | GET | `/about` | | 소개글 · 논문 · 수상 (미니멀 디자인만) |
 | GET | `/chat` · POST `/chat` | | 챗봇 화면 · 질문 (`{"question"}` → RAG 서버) |
 | GET · POST | `/filter` | | 보안 필터 상태 · 켜고 끄기 (시연용, `FILTER_SWITCH=1`일 때만) |
-| POST | `/settings` | | 디자인·테마 쿠키 저장 |
+| POST | `/settings` | | 디자인·테마 쿠키 저장 (설정 창은 지금 숨김, 디자인은 미니멀 고정) |
 | GET · POST | `/login` | | 로그인 화면 · 로그인 (`password`, `next`) |
 | POST | `/logout` | ✓ | 로그아웃 (`csrf`) |
 | GET | `/write` | ✓ | 새 글 편집기 |
@@ -333,7 +334,7 @@ blog/
 │   ├── index.php         모든 요청의 입구 (주소 → 화면)
 │   ├── editor.js         글쓰기 편집기
 │   ├── studio.css        글쓰기 화면들 (편집기 · 로그인 · 글 관리)
-│   ├── minimal.css · retro.css · record.css · settings.css   블로그 디자인 3종
+│   ├── minimal.css · retro.css · record.css · settings.css   블로그 디자인 (지금은 미니멀만 씀)
 │   ├── chat.js · theme.js
 │   └── uploads/          글쓰기로 올린 사진 (git에 넣지 않음)
 ├── src/
