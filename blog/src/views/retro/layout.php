@@ -11,6 +11,7 @@
     <link rel="stylesheet" href="<?= asset('/retro.css') ?>">
     <link rel="stylesheet" href="<?= asset('/settings.css') ?>">
 <?php require __DIR__ . '/../_math.php' ?>
+<?php require __DIR__ . '/../_analytics.php' ?>
   </head>
   <body>
     <header class="menubar">

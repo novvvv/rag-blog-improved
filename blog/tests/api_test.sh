@@ -10,7 +10,7 @@ PORT=${TEST_PORT:-3990}
 B="http://127.0.0.1:$PORT"
 TMP=$(mktemp -d)
 JAR="$TMP/cookies"
-export BLOG_DB="$TMP/test.sqlite3" RAG_SYNC=0 BLOG_ADMIN_PASSWORD=test-password
+export BLOG_DB="$TMP/test.sqlite3" RAG_SYNC=0 BLOG_ADMIN_PASSWORD=test-password GA_ID=G-TEST
 php bin/seed.php >/dev/null
 php -d upload_max_filesize=10M -d post_max_size=12M -S "127.0.0.1:$PORT" -t public public/index.php >"$TMP/server.log" 2>&1 &
 SERVER=$!
@@ -38,6 +38,14 @@ check "맞는 비밀번호 → 303" 303 "$(status -c "$JAR" -b "$JAR" -d passwor
 check "글쓰기 화면 열림" 200 "$(status -b "$JAR" "$B/write")"
 CSRF=$(python3 -c "import re; print(re.search(r'name=\"csrf-token\" content=\"([0-9a-f]+)\"', open('$TMP/body').read()).group(1))")
 check "CSRF 토큰 64자" 64 "${#CSRF}"
+
+echo "방문 통계"
+status "$B/" >/dev/null
+check "방문객 화면에 통계 코드" yes "$(contains 'data-id="G-TEST"></script>')"
+status -b "$JAR" "$B/" >/dev/null
+check "운영진 화면은 세지 않는 표시" yes "$(contains 'data-id="G-TEST" data-own></script>')"
+status -b "$JAR" "$B/manage" >/dev/null
+check "글 관리 화면에는 없음" no "$(contains 'analytics.js')"
 
 echo "CSRF · 형식"
 check "CSRF 토큰 없이 → 403" 403 "$(status -b "$JAR" -X POST "$B/api/posts" -H 'Content-Type: application/json' --data '{}')"

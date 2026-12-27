@@ -331,6 +331,7 @@ function render(string $view, array $vars, string $current, ?string $title = nul
     require __DIR__ . "/views/$design/$view.php";
     $content = ob_get_clean();
     $title = $title ?? 'doildev';
+    $own = is_admin(); // _analytics.php에서 쓴다. 로그인 확인은 세션을 열기 때문에 화면을 내보내기 전에 한다
     require __DIR__ . "/views/$design/layout.php";
 }
 
@@ -372,6 +373,13 @@ function admin_url(): ?string
 {
     $url = getenv('ADMIN_URL');
     return is_string($url) && preg_match('#^https?://[^\s"<>]+$#', $url) ? $url : null;
+}
+
+// 방문 통계(GA4)의 측정 ID. 배포할 때만 GA_ID를 넣는다 (compose.yaml). 없으면 통계 코드가 화면에 나오지 않는다
+function ga_id(): ?string
+{
+    $id = getenv('GA_ID');
+    return is_string($id) && preg_match('/^G-[A-Z0-9]+$/D', $id) ? $id : null;
 }
 
 // 질문 → ['blocked' => true/false, 'answer' => '...', 'sources' => [...]]

@@ -15,6 +15,7 @@
     <link rel="stylesheet" href="<?= asset('/settings.css') ?>">
 <?php require __DIR__ . '/../_math.php' ?>
 <?php require __DIR__ . '/../_code.php' ?>
+<?php require __DIR__ . '/../_analytics.php' ?>
   </head>
   <body>
 <?php require __DIR__ . '/_index.php' /* 왼쪽 위 카테고리 버튼과 창 */ ?>

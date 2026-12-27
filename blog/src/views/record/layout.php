@@ -14,6 +14,7 @@
     <link rel="stylesheet" href="<?= asset('/record.css') ?>">
     <link rel="stylesheet" href="<?= asset('/settings.css') ?>">
 <?php require __DIR__ . '/../_math.php' ?>
+<?php require __DIR__ . '/../_analytics.php' ?>
   </head>
   <body>
     <p class="stamp"><b>NIMDA</b><span>Club records</span></p>

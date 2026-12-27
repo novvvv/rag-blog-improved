@@ -23,6 +23,7 @@ services:
       BLOG_ADMIN_PASSWORD: ${BLOG_ADMIN_PASSWORD:-}
       CHAT: "0"       # RAG 서버가 없으니 챗봇 메뉴와 주소를 끈다
       RAG_SYNC: "0"   # 글을 발행해도 RAG 서버로 보내지 않는다
+      GA_ID: G-8TJXZSRWX3   # doildev.com 방문 통계(GA4)의 측정 ID. 비우면 통계를 보내지 않는다 (페이지 소스에 보이는 값이라 비밀이 아님)
     volumes:
       - blog-storage:/app/blog/storage           # 글 DB, 로그인 세션
       - blog-uploads:/app/blog/public/uploads    # 글쓰기로 올린 사진
