@@ -25,6 +25,17 @@ check('올린 사진', str_contains(render_body('![동방](/uploads/0123456789ab
 check('줄 앞 \\ 는 글자', render_body("\\- 목록 아님") === "<p>- 목록 아님</p>\n");
 check('기존 더미 글 (기호 없는 글)은 그대로', render_body("정기 모임은 7시입니다. 2~3명이 짝을 이룹니다.") === "<p>정기 모임은 7시입니다. 2~3명이 짝을 이룹니다.</p>\n");
 
+// ── 표 ──
+check('표', render_body("| 이름 | 뜻 |\n| --- | --- |\n| a | b |") === "<div class=\"table-wrap\"><table><thead><tr><th>이름</th><th>뜻</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table></div>\n");
+check('표: 머리 줄만', render_body("| 이름 |\n| :---: |") === "<div class=\"table-wrap\"><table><thead><tr><th>이름</th></tr></thead></table></div>\n");
+check('표: 칸 안의 \\| 는 글자, 꾸밈은 됨', str_contains(render_body("| a \\| b | **굵게** |\n| --- | --- |"), "<th>a | b</th><th><strong>굵게</strong></th>"));
+check('표: 칸 안 후리가나', str_contains(render_body("| {漢字\\|かんじ} |\n| --- |"), "<th><ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby></th>"));
+check('표: 칸 수는 머리 줄에 맞춤', str_contains(render_body("| a | b |\n| --- | --- |\n| 1 |\n| 1 | 2 | 3 |"), "<tr><td>1</td><td></td></tr><tr><td>1</td><td>2</td></tr>"));
+check('표: 앞뒤 문단과 나뉨', render_body("위\n| a |\n| --- |\n| 1 |\n아래") === "<p>위</p>\n<div class=\"table-wrap\"><table><thead><tr><th>a</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table></div>\n<p>아래</p>\n");
+check('표: 칸 나눔 줄이 없으면 글자', render_body("| 표 아님 |\n그냥 글") === "<p>| 표 아님 |<br>\n그냥 글</p>\n");
+check('표: 줄 앞 \\| 는 글자', render_body("\\| a |\n| --- |") === "<p>| a |<br>\n| --- |</p>\n");
+check('표: 칸 안 HTML은 글자로', str_contains(render_body("| <img src=x onerror=alert(1)> |\n| --- |"), "<th>&lt;img src=x onerror=alert(1)&gt;</th>"));
+
 // ── 코드 블록 (```) ──
 check('코드 블록', render_body("위\n```\nif (a < b) {\n    return 1;\n}\n```\n아래") === "<p>위</p>\n<pre class=\"code\"><code>if (a &lt; b) {\n    return 1;\n}</code></pre>\n<p>아래</p>\n");
 check('코드 안은 꾸미지 않음', render_body("```python\ndef f(*args, **kw):\n- x\n## y\n\n> z\n```") === "<pre class=\"code\" data-lang=\"python\"><code>def f(*args, **kw):\n- x\n## y\n\n&gt; z</code></pre>\n");
@@ -71,6 +82,7 @@ check('$ 하나만 있으면 글자', render_inline('가격은 $3입니다') ===
 
 // ── XSS: 정해진 태그 말고는 나가지 않는다 ──
 $evil = [
+    "| <script>alert(1)</script> | [x](javascript:alert(1)) |\n| --- | --- |\n| <img src=x onerror=alert(1)> | \" onmouseover=alert(1) |",
     '<script>alert(1)</script>',
     '<img src=x onerror=alert(1)>',
     '[누르기](javascript:alert(1))',
@@ -92,6 +104,7 @@ $evil = [
 ];
 // 결과 HTML을 실제로 파싱해서, 허용한 태그·속성만 있는지, 주소가 안전한지 본다 (글자로 찾으면 alt 안의 글자까지 잡는다)
 const ALLOWED = ['p' => [], 'br' => [], 'h2' => [], 'h3' => [], 'blockquote' => [], 'ul' => [], 'ol' => [], 'li' => [], 'hr' => [],
+    'div' => ['class'], 'table' => [], 'thead' => [], 'tbody' => [], 'tr' => [], 'th' => [], 'td' => [],
     'figure' => ['class', 'data-demo'], 'pre' => ['class', 'data-lang'], 'code' => [], 'figcaption' => [], 'span' => ['class'], 'ruby' => [], 'rt' => [], 'rp' => [], 'img' => ['src', 'alt', 'loading'], 'strong' => [], 'em' => [], 'u' => [], 's' => [], 'a' => ['href', 'target', 'rel']];
 function unsafe_parts(string $html): array
 {
@@ -128,6 +141,7 @@ check('글자만: 기호와 사진 줄을 뺌', plain_text("## 제목\n\n**굵�
 check('글자만: 움직이는 그림 줄을 뺌', plain_text("위\n\n::: linear-vs-logistic\n\n아래") === "위\n\n아래");
 check('글자만: 코드는 울타리 줄만 뺌', plain_text("위\n\n```js\nconst a = 1;\n```\n\n아래") === "위\n\nconst a = 1;\n\n아래");
 check('글자만: 후리가나는 한자만', plain_text('{漢字|かんじ}を読む、\\{a|b\\}') === '漢字を読む、{a|b}');
+check('글자만: 표는 칸을 · 로 잇고 칸 나눔 줄을 뺌', plain_text("위\n\n| 이름 | 뜻 |\n| --- | --- |\n| a | **b** |\n\n아래") === "위\n\n이름 · 뜻\na · b\n\n아래");
 check('본문의 사진 경로', body_upload_paths("![](/uploads/0123456789abcdef0123456789abcdef.webp)\n\n![](https://x.com/a.jpg)") === ['/uploads/0123456789abcdef0123456789abcdef.webp']);
 
 echo $failed ? "\n{$failed}개 실패\n" : "\n모두 통과\n";

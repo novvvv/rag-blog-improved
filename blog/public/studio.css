@@ -100,6 +100,17 @@ code { font-size: 0.92em; padding: 1px 4px; background: var(--hover); }
 .prose figure.code .code-fold[hidden] { display: none; }
 .prose figure.code textarea:focus { box-shadow: inset 0 0 0 1px var(--rule); }
 .prose figure.code textarea::placeholder { color: var(--muted); }
+/* 표 (editor.js의 tableBlock). 글 화면처럼 가로 선만. 커서가 있는 칸은 옅은 바탕, 표 아래에 줄 · 칸 도구 */
+.prose figure.table { margin: 1.4em 0; text-align: left; }
+.prose figure.table table { width: 100%; border-collapse: collapse; font-size: 0.93em; line-height: 1.6; }
+.prose figure.table th, .prose figure.table td { min-width: 4em; padding: 7px 10px; text-align: left; vertical-align: top; border-bottom: 1px solid var(--rule); outline: none; word-break: keep-all; }
+.prose figure.table th { font-weight: 600; border-bottom-color: var(--ink); }
+.prose figure.table th:focus, .prose figure.table td:focus { background: color-mix(in srgb, var(--ink) 6%, transparent); }
+.prose figure.table .table-tools { display: flex; gap: 16px; margin-top: 6px; font-family: var(--sans); font-size: 11.5px; opacity: 0; transition: opacity 0.15s; }
+.prose figure.table:hover .table-tools, .prose figure.table:focus-within .table-tools { opacity: 1; }
+.prose figure.table .table-tools button { padding: 0; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.prose figure.table .table-tools button:hover { color: var(--ink); }
+.prose figure.table .figure-remove { top: auto; bottom: -4px; right: 0; width: 22px; height: 22px; font-size: 14px; }
 .prose figure.uploading { padding: 36px; font-family: var(--sans); font-size: 13px; color: var(--muted); border: 1px dashed var(--muted); }
 .figure-remove { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; padding: 0; font-size: 16px; line-height: 1; color: var(--white); background: rgba(29, 29, 27, 0.75); border: 0; opacity: 0; transition: opacity 0.15s; }
 .prose figure:hover .figure-remove, .figure-remove:focus-visible { opacity: 1; }

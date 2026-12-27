@@ -38,6 +38,7 @@ document.execCommand("styleWithCSS", false, false);             // 굵게 = <b> 
 titleInput.value = initial.title;
 editor.innerHTML = initial.html || "<p><br></p>";
 prepareCode(editor);
+prepareTables(editor);
 prepareFigures(editor);
 ensureTrailingParagraph();
 resizeTitle();
@@ -237,7 +238,9 @@ toolbar.addEventListener("click", (event) => {
   if (!button) return;
   const cmd = button.dataset.cmd;
   if (cmd === "photo") { $("#photo-input").click(); return; }
-  editor.focus();
+  const cell = document.activeElement?.closest?.(TABLE_CELL);
+  if (cell && ["quote", "insertUnorderedList", "insertOrderedList", "hr"].includes(cmd)) return; // 표 칸 안에는 문장 꾸밈만
+  if (cell) cell.focus(); else editor.focus();
   if (cmd === "quote") {
     document.execCommand("formatBlock", false, closestBlock()?.closest("blockquote") ? "<p>" : "<blockquote>");
   } else if (cmd === "link") {
@@ -248,6 +251,8 @@ toolbar.addEventListener("click", (event) => {
     document.execCommand("insertHorizontalRule");
   } else if (cmd === "code") {
     insertCode();
+  } else if (cmd === "table") {
+    insertTable();
   } else {
     document.execCommand(cmd);
   }
@@ -256,6 +261,7 @@ toolbar.addEventListener("click", (event) => {
 });
 
 $("#block-format").addEventListener("change", (event) => {
+  if (document.activeElement?.closest?.(TABLE_CELL)) return; // 표 칸은 제목으로 바꾸지 않는다
   editor.focus();
   document.execCommand("formatBlock", false, `<${event.target.value}>`);
   markDirty();
@@ -325,7 +331,7 @@ function closestBlock() {
   if (!selection.rangeCount) return null;
   let node = selection.anchorNode;
   if (node && node.nodeType === Node.TEXT_NODE) node = node.parentElement;
-  return node && editor.contains(node) ? node.closest("p, h2, h3, li, blockquote, div") : null;
+  return node && editor.contains(node) ? node.closest("th, td, p, h2, h3, li, blockquote, div") : null;
 }
 
 const STATEFUL = ["bold", "italic", "underline", "strikeThrough", "insertUnorderedList", "insertOrderedList"];
@@ -349,6 +355,12 @@ $("#photo-input").addEventListener("change", (event) => {
 
 editor.addEventListener("paste", (event) => {
   if (event.target.closest?.("figure.code")) return; // 코드 칸에는 붙여 넣은 그대로
+  const cell = event.target.closest?.(TABLE_CELL);
+  if (cell) {
+    event.preventDefault();
+    pasteIntoTable(cell, event.clipboardData.getData("text/plain"));
+    return;
+  }
   const files = [...event.clipboardData.files].filter((file) => file.type.startsWith("image/"));
   event.preventDefault();
   if (files.length) { uploadFiles(files); return; }
@@ -416,7 +428,7 @@ function prepareFigures(root) {
     remove.type = "button";
     remove.className = "figure-remove";
     remove.textContent = "×";
-    remove.setAttribute("aria-label", "사진 지우기");
+    remove.setAttribute("aria-label", figure.classList.contains("table") ? "표 지우기" : figure.classList.contains("code") ? "코드 칸 지우기" : "사진 지우기");
     remove.addEventListener("click", () => { figure.remove(); markDirty(); });
     figure.append(remove);
     figure.querySelector("img")?.addEventListener("click", (event) => {
@@ -543,6 +555,15 @@ function insertCode() {
     selection.deleteFromDocument();
   }
   const figure = codeBlock(text, localStorage.getItem("code-lang") || "");
+  placeBlock(figure);
+  const area = figure.querySelector("textarea");
+  fitCode(area);
+  updateFold(figure);
+  area.focus();
+}
+
+// 코드 칸·표를 넣는다: 빈 문단에 있으면 그 문단을 바꾸고, 아니면 지금 문단 뒤에
+function placeBlock(figure) {
   let block = closestBlock();
   while (block && block.parentElement !== editor) block = block.parentElement;
   if (block?.tagName === "P" && !block.textContent.trim() && !block.querySelector("img")) {
@@ -556,10 +577,205 @@ function insertCode() {
     insertBlockAtCaret(figure);
   }
   prepareFigures(editor);
-  const area = figure.querySelector("textarea");
-  fitCode(area);
-  updateFold(figure);
-  area.focus();
+}
+
+// ── 표 ──────────────────────────────────────────────
+// 본문 속 표는 칸마다 글자를 쓰는 상자다. 첫 줄은 머리칸. 칸 안에서는 굵게·링크 같은 문장 꾸밈만 되고 줄은 바꿀 수 없다 (한 줄 표로 저장).
+// Tab · Shift+Tab: 다음 · 이전 칸 (마지막 칸에서 Tab이면 줄이 생긴다). Enter · ↓ · ↑: 아래 · 위 칸 (마지막 줄의 Enter는 새 줄).
+// 첫 줄에서 ↑, 마지막 줄에서 ↓ 를 누르면 표 밖 위 · 아래 문단으로 나간다. ← · → 는 칸 끝에서 옆 칸으로.
+// 표에 커서가 있으면 아래에 '줄 추가 · 칸 추가 · 줄 지우기 · 칸 지우기'가 나온다. 표를 통째로 지우려면 ×.
+// 엑셀 · 구글 시트에서 복사한 칸들(탭으로 나뉜 글)을 붙여 넣으면 지금 칸부터 채운다.
+// 서버가 그린 <div class="table-wrap"><table>(src/markdown.php)를 열 때 이 상자로 바꾸고, 저장할 때는 | 줄로 쓴다 (tableMarkdown)
+const TABLE_CELL = "figure.table th, figure.table td";
+
+function tableBlock(rows) {
+  const figure = document.createElement("figure");
+  figure.className = "table";
+  const table = document.createElement("table");
+  const head = table.createTHead();
+  const body = table.createTBody();
+  rows.forEach((cells, r) => {
+    const row = (r === 0 ? head : body).insertRow();
+    cells.forEach((html) => row.append(tableCell(r === 0 ? "th" : "td", html)));
+  });
+  const tools = document.createElement("div");
+  tools.className = "table-tools";
+  for (const [label, action] of [["줄 추가", addTableRow], ["칸 추가", addTableColumn], ["줄 지우기", removeTableRow], ["칸 지우기", removeTableColumn]]) {
+    const button = document.createElement("button");
+    button.type = "button";
+    button.textContent = label;
+    button.addEventListener("mousedown", (event) => event.preventDefault()); // 칸의 커서를 잃지 않게
+    button.addEventListener("click", () => {
+      const cell = document.activeElement?.closest?.(TABLE_CELL);
+      action(figure, cell && figure.contains(cell) ? cell : figure.querySelector("tr:last-child > :last-child"));
+      markDirty();
+    });
+    tools.append(button);
+  }
+  figure.append(table, tools);
+  return figure;
+}
+
+function tableCell(tag, html = "") {
+  const cell = document.createElement(tag);
+  cell.contentEditable = "true";
+  cell.innerHTML = html;
+  return cell;
+}
+
+function tableRows(figure) {
+  return [...figure.querySelectorAll("tr")];
+}
+
+function focusCell(cell, atStart = false) {
+  if (!cell) return;
+  cell.focus();
+  const range = document.createRange();
+  range.selectNodeContents(cell);
+  range.collapse(atStart);
+  const selection = getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+// 칸 안에서 커서 앞 · 뒤에 글자가 남았는지
+function caretAtEdge(cell, end) {
+  const selection = getSelection();
+  if (!selection.rangeCount || !selection.isCollapsed) return false;
+  const range = document.createRange();
+  range.selectNodeContents(cell);
+  if (end) range.setStart(selection.focusNode, selection.focusOffset);
+  else range.setEnd(selection.focusNode, selection.focusOffset);
+  return range.toString().length === 0;
+}
+
+function cellAt(figure, rowIndex, columnIndex) {
+  return tableRows(figure)[rowIndex]?.cells[columnIndex] ?? null;
+}
+
+// 지금 줄 아래에 빈 줄을 넣고 그 줄의 column번째 칸으로 간다. 머리 줄에서 누르면 본문 첫 줄로
+function addTableRow(figure, cell, column = 0) {
+  const width = tableRows(figure)[0].cells.length;
+  const row = document.createElement("tr");
+  for (let i = 0; i < width; i++) row.append(tableCell("td"));
+  const current = cell?.parentElement;
+  if (!current || current.parentElement.tagName === "THEAD") figure.querySelector("tbody").prepend(row);
+  else current.after(row);
+  focusCell(row.cells[Math.min(column, width - 1)], true);
+  return row;
+}
+
+function addTableColumn(figure, cell) {
+  const index = cell ? cell.cellIndex + 1 : tableRows(figure)[0].cells.length;
+  tableRows(figure).forEach((row) => {
+    const added = tableCell(row.parentElement.tagName === "THEAD" ? "th" : "td");
+    row.insertBefore(added, row.cells[index] ?? null);
+  });
+  focusCell(cell ? cell.parentElement.cells[index] : figure.querySelector("th:last-child"), true);
+}
+
+function removeTableRow(figure, cell) {
+  const row = cell?.parentElement;
+  if (!row || row.parentElement.tagName === "THEAD") { toast("머리 줄은 지울 수 없어요. 표를 지우려면 × 를 누르세요"); return; }
+  const rows = tableRows(figure);
+  const next = rows[rows.indexOf(row) + 1] ?? rows[rows.indexOf(row) - 1];
+  const column = cell.cellIndex;
+  row.remove();
+  focusCell(next?.cells[column]);
+}
+
+function removeTableColumn(figure, cell) {
+  const width = tableRows(figure)[0].cells.length;
+  if (!cell || width <= 1) { toast("칸이 하나뿐이에요. 표를 지우려면 × 를 누르세요"); return; }
+  const index = cell.cellIndex;
+  const row = cell.parentElement;
+  tableRows(figure).forEach((each) => each.cells[index]?.remove());
+  focusCell(row.cells[Math.min(index, row.cells.length - 1)]);
+}
+
+editor.addEventListener("keydown", (event) => {
+  const cell = event.target.closest?.(TABLE_CELL);
+  if (!cell || event.isComposing || event.altKey || event.metaKey || event.ctrlKey) return;
+  const figure = cell.closest("figure.table");
+  const rows = tableRows(figure);
+  const rowIndex = rows.indexOf(cell.parentElement);
+  const column = cell.cellIndex;
+  const cells = [...figure.querySelectorAll("th, td")];
+  const index = cells.indexOf(cell);
+  const go = (target, atStart) => { event.preventDefault(); focusCell(target, atStart); };
+  if (event.key === "Tab") {
+    event.preventDefault();
+    if (event.shiftKey) focusCell(cells[index - 1]);
+    else if (index < cells.length - 1) focusCell(cells[index + 1]);
+    else { addTableRow(figure, cell); markDirty(); }
+  } else if (event.key === "Enter") {
+    event.preventDefault(); // 칸 안에서는 줄을 바꾸지 않는다
+    if (event.shiftKey) return;
+    const below = cellAt(figure, rowIndex + 1, column);
+    if (below) focusCell(below);
+    else { addTableRow(figure, cell, column); markDirty(); }
+  } else if (event.key === "ArrowDown" && !event.shiftKey) {
+    const below = cellAt(figure, rowIndex + 1, column);
+    if (below) go(below);
+    else { event.preventDefault(); leaveCode(figure, "after"); }
+  } else if (event.key === "ArrowUp" && !event.shiftKey) {
+    const above = cellAt(figure, rowIndex - 1, column);
+    if (above) go(above);
+    else { event.preventDefault(); leaveCode(figure, "before"); }
+  } else if (event.key === "ArrowRight" && !event.shiftKey && index < cells.length - 1 && caretAtEdge(cell, true)) {
+    go(cells[index + 1], true);
+  } else if (event.key === "ArrowLeft" && !event.shiftKey && index > 0 && caretAtEdge(cell, false)) {
+    go(cells[index - 1]);
+  }
+});
+
+// 붙여 넣기: 한 칸짜리 글은 줄바꿈을 띄어쓰기로. 탭 · 줄로 나뉜 글(시트에서 복사한 칸들)은 지금 칸부터 채우고 모자란 줄 · 칸을 늘린다
+function pasteIntoTable(cell, text) {
+  const grid = text.replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n").map((line) => line.split("\t"));
+  if (grid.length === 1 && grid[0].length === 1) {
+    document.execCommand("insertText", false, grid[0][0]);
+    return;
+  }
+  const figure = cell.closest("figure.table");
+  const startRow = tableRows(figure).indexOf(cell.parentElement);
+  const startColumn = cell.cellIndex;
+  const needColumns = startColumn + Math.max(...grid.map((line) => line.length));
+  while (tableRows(figure)[0].cells.length < needColumns) addTableColumn(figure, null);
+  let last = cell;
+  grid.forEach((line, r) => {
+    while (tableRows(figure).length <= startRow + r) addTableRow(figure, tableRows(figure).at(-1).cells[0]);
+    line.forEach((value, c) => {
+      last = cellAt(figure, startRow + r, startColumn + c);
+      last.textContent = value.trim();
+    });
+  });
+  focusCell(last);
+  markDirty();
+}
+
+// 서버가 그린 표 → 편집 상자. 칸 안의 꾸밈(굵게, 링크 …)은 그대로 가져온다
+function prepareTables(root) {
+  root.querySelectorAll("div.table-wrap").forEach((wrap) => {
+    const table = wrap.querySelector("table");
+    if (!table) { wrap.remove(); return; }
+    wrap.replaceWith(tableBlock([...table.rows].map((row) => [...row.cells].map((cell) => cell.innerHTML))));
+  });
+}
+
+// 커서 자리에 3칸 × 3줄(머리 줄 포함) 빈 표를 넣고 첫 머리칸으로 간다
+function insertTable() {
+  const figure = tableBlock(Array.from({ length: 3 }, () => ["", "", ""]));
+  placeBlock(figure);
+  focusCell(figure.querySelector("th"));
+}
+
+// 표 상자 → | 줄들. 칸 안의 | 는 \| 로, 줄바꿈은 띄어쓰기로. 칸이 모두 비면 저장하지 않는다
+function tableMarkdown(figure) {
+  const rows = tableRows(figure).map((row) => [...row.cells].map((cell) => inline(cell).replace(/\s*\n+\s*/g, " ").trim().replace(/\|/g, "\\|")));
+  if (!rows.length || !rows.some((cells) => cells.some(Boolean))) return null;
+  const width = Math.max(...rows.map((cells) => cells.length));
+  const line = (cells) => `| ${Array.from({ length: width }, (_, i) => cells[i] ?? "").join(" | ")} |`;
+  return [line(rows[0]), `|${" --- |".repeat(width)}`, ...rows.slice(1).map(line)].join("\n");
 }
 
 // 지금 커서가 있는 문단 뒤에 블록(사진 등)을 넣는다. 커서가 본문 밖이면 맨 끝에
@@ -614,6 +830,9 @@ function blockOf(node, out) {
       const fence = "`".repeat(Math.max(2, ...(code.match(/^`+/gm) || []).map((run) => run.length)) + 1);
       out.push(`${fence}${node.dataset.lang || ""}\n${code}\n${fence}`);
     }
+  } else if (tag === "FIGURE" && node.classList.contains("table")) {
+    const table = tableMarkdown(node);
+    if (table) out.push(table);
   } else if (tag === "FIGURE" && node.dataset.demo) {
     // 움직이는 그림 (src/markdown.php의 DEMOS). 편집기에서는 이름표 상자로 보이고, "::: 이름" 한 줄로 저장한다
     if (/^[a-z0-9-]+$/.test(node.dataset.demo)) out.push(`::: ${node.dataset.demo}`);
@@ -685,7 +904,7 @@ function escapeText(text) {
 
 // 줄 맨 앞이 블록 기호처럼 보이면 \ 를 붙여 글자로 남긴다 ("- 이건 목록이 아님" 처럼 쓴 경우)
 function lineStart(line) {
-  return /^(#|>|-|!|\d+\.|```)/.test(line) ? `\\${line}` : line;
+  return /^(#|>|-|!|\d+\.|```|\|)/.test(line) ? `\\${line}` : line;
 }
 
 // ── 제목 · 글자 수 · 상태 ─────────────────────────────

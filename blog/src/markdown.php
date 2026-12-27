@@ -12,6 +12,8 @@
 //   ---  구분선
 //   ![설명](/uploads/32자리16진수.jpg)  이 블로그에 올린 사진만
 //   ::: sigmoid  움직이는 그림 (아래 DEMOS에 있는 이름만, public/demos.js가 그린다)
+//   | 머리 | 머리 |   표: | 로 칸을 나눈 줄들. 둘째 줄은 | --- | --- | (첫 줄이 머리칸). 칸 안의 | 는 \| 로 쓴다
+//   | --- | --- |       칸 안에는 문장 안 꾸밈만 (굵게, 링크, 수식 …). 줄 맨 앞의 \| 는 표가 아니라 글자
 //   ```          코드 블록: ``` 줄과 ``` 줄 사이를 꾸밈 없이 그대로 (```python 처럼 언어 이름을 붙여도 된다).
 //                코드에 ``` 줄이 있으면 ```` 처럼 더 긴 줄로 감싼다. 글 화면에서 10줄이 넘으면 접힌다 (public/theme.js)
 //   수식: $문장 안$, $$따로 보이는 수식$$ (LaTeX. public/math.js가 KaTeX로 그린다)
@@ -34,6 +36,31 @@ const DEMOS = [
     'sigmoid' => '시그모이드 함수',
     'observer-flow' => 'Observer가 서버 기록을 읽어 오는 흐름',
 ];
+
+// 표: 양 끝이 | 인 줄이 이어지고, 둘째 줄이 | --- | 처럼 칸 나눔 줄이면 표다 (:---: 같은 정렬 표시는 받기만 하고 쓰지 않는다)
+const TABLE_ROW_PATTERN = '/^\s*\|.*\|\s*$/';
+const TABLE_SEPARATOR_PATTERN = '/^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/';
+
+// 표 한 줄 → 칸 글자들. 칸 나눔은 \ 가 앞에 없는 | 만, 칸 안의 \| 는 | 로 되돌린다
+function table_cells(string $line): array
+{
+    $line = trim($line);
+    $line = substr($line, 1, -1); // 양 끝의 |
+    return array_map(fn($cell) => str_replace('\|', '|', trim($cell)), preg_split('/(?<!\\\\)\|/', $line));
+}
+
+// 표 하나: 첫 줄은 머리칸(th). 칸 수는 첫 줄에 맞춘다 (모자라면 빈칸, 넘치면 버림). 좁은 화면에서는 옆으로 굴린다
+function table_html(array $rows): string
+{
+    $width = count($rows[0]);
+    $row = function (array $cells, string $tag) use ($width): string {
+        $cells = array_slice(array_pad($cells, $width, ''), 0, $width);
+        return '<tr>' . implode('', array_map(fn($cell) => "<$tag>" . render_inline($cell) . "</$tag>", $cells)) . '</tr>';
+    };
+    $body = implode('', array_map(fn($cells) => $row($cells, 'td'), array_slice($rows, 1)));
+    return '<div class="table-wrap"><table><thead>' . $row($rows[0], 'th') . '</thead>'
+        . ($body !== '' ? "<tbody>$body</tbody>" : '') . "</table></div>\n";
+}
 
 // "::: 이름" 줄이면 그림 이름, 아니면 null
 function demo_name(string $line): ?string
@@ -90,7 +117,9 @@ function render_body(string $text): string
         $flushList();
     };
 
-    foreach (explode("\n", str_replace(["\r\n", "\r"], "\n", trim($text))) as $line) {
+    $lines = explode("\n", str_replace(["\r\n", "\r"], "\n", trim($text)));
+    for ($i = 0, $count = count($lines); $i < $count; $i++) {
+        $line = $lines[$i];
         if ($code !== null) {
             if (trim($line) === $fence) {
                 $html .= code_block($code, $codeLang);
@@ -110,11 +139,21 @@ function render_body(string $text): string
             $flushAll();
             continue;
         }
-        // 줄 맨 앞의 \ = 그 줄은 블록 기호가 아니라 글자 (예: "\- 이건 목록이 아님", "\```")
-        if (preg_match('/^\\\\([#>!:\-`]|\d)/', $line)) {
+        // 줄 맨 앞의 \ = 그 줄은 블록 기호가 아니라 글자 (예: "\- 이건 목록이 아님", "\```", "\| 표 아님")
+        if (preg_match('/^\\\\([#>!:\-`|]|\d)/', $line)) {
             $flushQuote();
             $flushList();
             $paragraph[] = substr($line, 1);
+            continue;
+        }
+        if (preg_match(TABLE_ROW_PATTERN, $line) && isset($lines[$i + 1]) && preg_match(TABLE_SEPARATOR_PATTERN, $lines[$i + 1])) {
+            $flushAll();
+            $rows = [table_cells($line)];
+            $i++; // 칸 나눔 줄
+            while ($i + 1 < $count && preg_match(TABLE_ROW_PATTERN, $lines[$i + 1]) && !preg_match(TABLE_SEPARATOR_PATTERN, $lines[$i + 1])) {
+                $rows[] = table_cells($lines[++$i]);
+            }
+            $html .= table_html($rows);
             continue;
         }
         if (preg_match('/^(#{2,3}) +(.+)$/', $line, $m)) {
@@ -246,8 +285,15 @@ function plain_text(string $text): string
         if (preg_match('/^!\[[^\]]*\]\([^)]*\)$/', trim($line)) || trim($line) === '---' || demo_name($line) !== null) {
             continue; // 사진, 구분선, 움직이는 그림
         }
-        if (preg_match('/^\\\\([#>!:\-`]|\d)/', $line)) {
+        if (preg_match('/^\\\\([#>!:\-`|]|\d)/', $line)) {
             $lines[] = substr($line, 1);
+            continue;
+        }
+        if (preg_match(TABLE_SEPARATOR_PATTERN, $line)) {
+            continue; // 표의 칸 나눔 줄
+        }
+        if (preg_match(TABLE_ROW_PATTERN, $line)) {
+            $lines[] = implode(' · ', array_filter(table_cells($line), fn($cell) => $cell !== ''));
             continue;
         }
         $line = preg_replace(['/^#{2,3} +/', '/^> ?/', '/^- +/', '/^(\d+)\. +/'], ['', '', '', '$1. '], $line);

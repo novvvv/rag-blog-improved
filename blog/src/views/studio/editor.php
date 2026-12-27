@@ -32,6 +32,7 @@ ob_start(); ?>
   <button type="button" data-cmd="ruby" title="후리가나: 한자를 고르고 누르면 위에 읽는 법을 답니다" lang="ja">ふりがな</button>
   <button type="button" data-cmd="hr" title="구분선">구분선</button>
   <button type="button" data-cmd="code" title="코드 칸 (고른 글자가 있으면 그 글자를 코드로)">코드</button>
+  <button type="button" data-cmd="table" title="표 (Tab으로 다음 칸, 마지막 칸에서 Tab을 누르면 줄이 생깁니다)">표</button>
   <button type="button" data-cmd="photo" title="사진 (끌어다 놓거나 붙여 넣어도 됩니다)">사진</button>
   <input type="file" id="photo-input" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden>
   <span class="tool-sep" aria-hidden="true"></span>
