@@ -34,6 +34,19 @@ check('표: 칸 수는 머리 줄에 맞춤', str_contains(render_body("| a | b 
 check('표: 앞뒤 문단과 나뉨', render_body("위\n| a |\n| --- |\n| 1 |\n아래") === "<p>위</p>\n<div class=\"table-wrap\"><table><thead><tr><th>a</th></tr></thead><tbody><tr><td>1</td></tr></tbody></table></div>\n<p>아래</p>\n");
 check('표: 칸 나눔 줄이 없으면 글자', render_body("| 표 아님 |\n그냥 글") === "<p>| 표 아님 |<br>\n그냥 글</p>\n");
 check('표: 줄 앞 \\| 는 글자', render_body("\\| a |\n| --- |") === "<p>| a |<br>\n| --- |</p>\n");
+check('표: - 개수 비율이 칸 너비', str_contains(render_body("| a | b | c |\n| " . str_repeat('-', 30) . " | " . str_repeat('-', 10) . " | " . str_repeat('-', 60) . " |"), '<table><colgroup><col style="width:30%"><col style="width:10%"><col style="width:60%"></colgroup><thead>'));
+check('표: 모두 --- 이면 너비 안 정함', !str_contains(render_body("| a | b |\n| --- | --- |"), '<col'));
+check('표: 칸 나눔 줄의 칸 수가 다르면 너비 안 정함', !str_contains(render_body("| a | b |\n| ------ |"), '<col'));
+check('표: 정렬 : 이 있어도 - 만 셈', str_contains(render_body("| a | b |\n| :----: | --- |"), '<col style="width:57.1%"><col style="width:42.9%">'));
+// ── 접은글 ──
+check('접은글', render_body("+++ 더보기\n안 글\n+++") === "<details class=\"fold\"><summary>더보기</summary><div class=\"fold-body\"><p>안 글</p>\n</div></details>\n");
+check('접은글: 제목 꾸밈, 안에 블록', str_contains(render_body("+++ **설정** 과정\n## 단계\n- a\n\n![](/uploads/" . str_repeat('a', 32) . ".png)\n+++"), '<summary><strong>설정</strong> 과정</summary><div class="fold-body"><h2>단계</h2>'));
+check('접은글: 겹치기', substr_count(render_body("+++ 밖\n+++ 안\n글\n+++\n+++"), '<details class="fold">') === 2);
+check('접은글: 코드 안의 +++ 는 닫는 줄이 아님', str_contains(render_body("+++ 밖\n```\n+++\n```\n+++"), '<pre class="code"><code>+++</code></pre>'));
+check('접은글: 닫는 줄이 없으면 글자', render_body("+++ 제목\n글") === "<p>+++ 제목<br>\n글</p>\n");
+check('접은글: 앞뒤 문단과 나뉨', str_starts_with(render_body("위\n+++ 제목\n안\n+++\n아래"), "<p>위</p>\n<details") && str_ends_with(render_body("위\n+++ 제목\n안\n+++\n아래"), "</details>\n<p>아래</p>\n"));
+check('접은글: 너무 깊으면 글자', substr_count(render_body(str_repeat("+++ a\n", 6) . "글\n" . str_repeat("+++\n", 6)), '<details') === FOLD_MAX_DEPTH);
+check('접은글: 제목 HTML은 글자로', str_contains(render_body("+++ <img src=x onerror=alert(1)>\n안\n+++"), '<summary>&lt;img src=x onerror=alert(1)&gt;</summary>'));
 check('표: 칸 안 HTML은 글자로', str_contains(render_body("| <img src=x onerror=alert(1)> |\n| --- |"), "<th>&lt;img src=x onerror=alert(1)&gt;</th>"));
 
 // ── 코드 블록 (```) ──
@@ -82,6 +95,8 @@ check('$ 하나만 있으면 글자', render_inline('가격은 $3입니다') ===
 
 // ── XSS: 정해진 태그 말고는 나가지 않는다 ──
 $evil = [
+    "+++ <script>alert(1)</script> [x](javascript:alert(1))\n<details open ontoggle=alert(1)>\n+++ \" onclick=alert(1)\n<summary>\n+++\n+++",
+    "| <col style=\"background:url(x)\"> | b |\n| ------ | ---- |\n| \" style=x | <colgroup> |",
     "| <script>alert(1)</script> | [x](javascript:alert(1)) |\n| --- | --- |\n| <img src=x onerror=alert(1)> | \" onmouseover=alert(1) |",
     '<script>alert(1)</script>',
     '<img src=x onerror=alert(1)>',
@@ -104,7 +119,7 @@ $evil = [
 ];
 // 결과 HTML을 실제로 파싱해서, 허용한 태그·속성만 있는지, 주소가 안전한지 본다 (글자로 찾으면 alt 안의 글자까지 잡는다)
 const ALLOWED = ['p' => [], 'br' => [], 'h2' => [], 'h3' => [], 'blockquote' => [], 'ul' => [], 'ol' => [], 'li' => [], 'hr' => [],
-    'div' => ['class'], 'table' => [], 'thead' => [], 'tbody' => [], 'tr' => [], 'th' => [], 'td' => [],
+    'div' => ['class'], 'details' => ['class'], 'summary' => [], 'table' => [], 'colgroup' => [], 'col' => ['style'], 'thead' => [], 'tbody' => [], 'tr' => [], 'th' => [], 'td' => [],
     'figure' => ['class', 'data-demo'], 'pre' => ['class', 'data-lang'], 'code' => [], 'figcaption' => [], 'span' => ['class'], 'ruby' => [], 'rt' => [], 'rp' => [], 'img' => ['src', 'alt', 'loading'], 'strong' => [], 'em' => [], 'u' => [], 's' => [], 'a' => ['href', 'target', 'rel']];
 function unsafe_parts(string $html): array
 {
@@ -141,6 +156,7 @@ check('글자만: 기호와 사진 줄을 뺌', plain_text("## 제목\n\n**굵�
 check('글자만: 움직이는 그림 줄을 뺌', plain_text("위\n\n::: linear-vs-logistic\n\n아래") === "위\n\n아래");
 check('글자만: 코드는 울타리 줄만 뺌', plain_text("위\n\n```js\nconst a = 1;\n```\n\n아래") === "위\n\nconst a = 1;\n\n아래");
 check('글자만: 후리가나는 한자만', plain_text('{漢字|かんじ}を読む、\\{a|b\\}') === '漢字を読む、{a|b}');
+check('글자만: 접은글은 제목과 안 글만', plain_text("위\n\n+++ 더보기\n안 글\n+++\n\n아래") === "위\n\n더보기\n안 글\n\n아래");
 check('글자만: 표는 칸을 · 로 잇고 칸 나눔 줄을 뺌', plain_text("위\n\n| 이름 | 뜻 |\n| --- | --- |\n| a | **b** |\n\n아래") === "위\n\n이름 · 뜻\na · b\n\n아래");
 check('본문의 사진 경로', body_upload_paths("![](/uploads/0123456789abcdef0123456789abcdef.webp)\n\n![](https://x.com/a.jpg)") === ['/uploads/0123456789abcdef0123456789abcdef.webp']);
 

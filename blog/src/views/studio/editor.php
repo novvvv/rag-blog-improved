@@ -33,6 +33,7 @@ ob_start(); ?>
   <button type="button" data-cmd="hr" title="구분선">구분선</button>
   <button type="button" data-cmd="code" title="코드 칸 (고른 글자가 있으면 그 글자를 코드로)">코드</button>
   <button type="button" data-cmd="table" title="표 (Tab으로 다음 칸, 마지막 칸에서 Tab을 누르면 줄이 생깁니다)">표</button>
+      <button type="button" data-cmd="fold" title="접은글 (글 화면에서 제목만 보이고 누르면 펼쳐집니다. 문단들을 골라 두고 누르면 그 문단들을 묶습니다)">접은글</button>
   <button type="button" data-cmd="photo" title="사진 (끌어다 놓거나 붙여 넣어도 됩니다)">사진</button>
   <input type="file" id="photo-input" accept="image/jpeg,image/png,image/gif,image/webp" multiple hidden>
   <span class="tool-sep" aria-hidden="true"></span>

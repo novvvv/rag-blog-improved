@@ -16,6 +16,9 @@
 //   | --- | --- |       칸 안에는 문장 안 꾸밈만 (굵게, 링크, 수식 …). 줄 맨 앞의 \| 는 표가 아니라 글자
 //   ```          코드 블록: ``` 줄과 ``` 줄 사이를 꾸밈 없이 그대로 (```python 처럼 언어 이름을 붙여도 된다).
 //                코드에 ``` 줄이 있으면 ```` 처럼 더 긴 줄로 감싼다. 글 화면에서 10줄이 넘으면 접힌다 (public/theme.js)
+//   +++ 제목     접은글: 제목만 보이고 누르면 펼쳐진다 (<details>). 다음 +++ 줄까지가 안의 글이고,
+//   안의 글      그 안에는 어떤 블록이든 (사진, 코드, 표, 접은글도) 쓸 수 있다
+//   +++
 //   수식: $문장 안$, $$따로 보이는 수식$$ (LaTeX. public/math.js가 KaTeX로 그린다)
 //   빈 줄 = 문단 나눔, 문단 안의 줄바꿈 = <br>
 
@@ -37,6 +40,31 @@ const DEMOS = [
     'observer-flow' => 'Observer가 서버 기록을 읽어 오는 흐름',
 ];
 
+// 접은글: "+++ 제목" 줄로 열고 "+++" 줄로 닫는다. 안에 접은글이 또 있으면 짝을 세고, 코드 블록 안의 +++ 는 세지 않는다
+const FOLD_OPEN_PATTERN = '/^\+\+\+ +(\S.*?) *$/';
+const FOLD_CLOSE = '+++';
+const FOLD_MAX_DEPTH = 4; // 이보다 깊게 겹친 접은글은 글자로 둔다
+
+// lines[start]의 접은글을 닫는 줄 번호. 닫는 줄이 없으면 null (그러면 그 줄은 글자다)
+function fold_end(array $lines, int $start): ?int
+{
+    $depth = 1;
+    $fence = null;
+    for ($j = $start + 1, $count = count($lines); $j < $count; $j++) {
+        $line = $lines[$j];
+        if ($fence !== null) {
+            if (trim($line) === $fence) $fence = null;
+        } elseif (preg_match(CODE_FENCE_PATTERN, $line, $m)) {
+            $fence = $m[1];
+        } elseif (preg_match(FOLD_OPEN_PATTERN, $line)) {
+            $depth++;
+        } elseif (trim($line) === FOLD_CLOSE && --$depth === 0) {
+            return $j;
+        }
+    }
+    return null;
+}
+
 // 표: 양 끝이 | 인 줄이 이어지고, 둘째 줄이 | --- | 처럼 칸 나눔 줄이면 표다 (:---: 같은 정렬 표시는 받기만 하고 쓰지 않는다)
 const TABLE_ROW_PATTERN = '/^\s*\|.*\|\s*$/';
 const TABLE_SEPARATOR_PATTERN = '/^\s*\|(?:\s*:?-{3,}:?\s*\|)+\s*$/';
@@ -49,8 +77,21 @@ function table_cells(string $line): array
     return array_map(fn($cell) => str_replace('\|', '|', trim($cell)), preg_split('/(?<!\\\\)\|/', $line));
 }
 
-// 표 하나: 첫 줄은 머리칸(th). 칸 수는 첫 줄에 맞춘다 (모자라면 빈칸, 넘치면 버림). 좁은 화면에서는 옆으로 굴린다
-function table_html(array $rows): string
+// 칸 나눔 줄 → 칸 너비(%). - 개수의 비율이 너비다: | ------ | --- | 는 2:1.
+// 모두 --- 이거나 칸 수가 머리 줄과 다르면 null (너비는 글자에 맞춘다)
+function table_widths(string $separator, int $columns): ?array
+{
+    $dashes = array_map(fn($cell) => substr_count($cell, '-'), table_cells($separator));
+    if (count($dashes) !== $columns || max($dashes) === 3) {
+        return null;
+    }
+    $total = array_sum($dashes);
+    return array_map(fn($count) => round($count / $total * 100, 1), $dashes);
+}
+
+// 표 하나: 첫 줄은 머리칸(th). 칸 수는 첫 줄에 맞춘다 (모자라면 빈칸, 넘치면 버림). 좁은 화면에서는 옆으로 굴린다.
+// 너비를 정한 표는 <col>로 칸마다 너비를 준다 (글자가 더 길면 그만큼은 넓어진다)
+function table_html(array $rows, ?array $widths = null): string
 {
     $width = count($rows[0]);
     $row = function (array $cells, string $tag) use ($width): string {
@@ -58,7 +99,8 @@ function table_html(array $rows): string
         return '<tr>' . implode('', array_map(fn($cell) => "<$tag>" . render_inline($cell) . "</$tag>", $cells)) . '</tr>';
     };
     $body = implode('', array_map(fn($cells) => $row($cells, 'td'), array_slice($rows, 1)));
-    return '<div class="table-wrap"><table><thead>' . $row($rows[0], 'th') . '</thead>'
+    $columns = $widths ? '<colgroup>' . implode('', array_map(fn($w) => '<col style="width:' . $w . '%">', $widths)) . '</colgroup>' : '';
+    return '<div class="table-wrap"><table>' . $columns . '<thead>' . $row($rows[0], 'th') . '</thead>'
         . ($body !== '' ? "<tbody>$body</tbody>" : '') . "</table></div>\n";
 }
 
@@ -77,7 +119,7 @@ function code_block(array $lines, string $lang): string
     return '<pre class="code"' . ($lang !== '' ? ' data-lang="' . h($lang) . '"' : '') . '><code>' . h(implode("\n", $lines)) . "</code></pre>\n";
 }
 
-function render_body(string $text): string
+function render_body(string $text, int $depth = 0): string
 {
     $html = '';
     $paragraph = [];
@@ -134,6 +176,13 @@ function render_body(string $text): string
             [$fence, $codeLang, $code] = [$m[1], $m[2], []];
             continue;
         }
+        if ($depth < FOLD_MAX_DEPTH && preg_match(FOLD_OPEN_PATTERN, $line, $m) && ($end = fold_end($lines, $i)) !== null) {
+            $flushAll();
+            $inner = render_body(implode("\n", array_slice($lines, $i + 1, $end - $i - 1)), $depth + 1);
+            $html .= '<details class="fold"><summary>' . render_inline($m[1]) . '</summary><div class="fold-body">' . $inner . "</div></details>\n";
+            $i = $end;
+            continue;
+        }
         if (trim($line) === '') {
             // 인용 안의 빈 줄('>'만 있는 줄)은 인용 안 문단 나눔, 그 밖의 빈 줄은 블록 끝
             $flushAll();
@@ -149,11 +198,11 @@ function render_body(string $text): string
         if (preg_match(TABLE_ROW_PATTERN, $line) && isset($lines[$i + 1]) && preg_match(TABLE_SEPARATOR_PATTERN, $lines[$i + 1])) {
             $flushAll();
             $rows = [table_cells($line)];
-            $i++; // 칸 나눔 줄
+            $widths = table_widths($lines[++$i], count($rows[0])); // 칸 나눔 줄
             while ($i + 1 < $count && preg_match(TABLE_ROW_PATTERN, $lines[$i + 1]) && !preg_match(TABLE_SEPARATOR_PATTERN, $lines[$i + 1])) {
                 $rows[] = table_cells($lines[++$i]);
             }
-            $html .= table_html($rows);
+            $html .= table_html($rows, $widths);
             continue;
         }
         if (preg_match('/^(#{2,3}) +(.+)$/', $line, $m)) {
@@ -282,8 +331,12 @@ function plain_text(string $text): string
             $fence = $m[1];
             continue;
         }
-        if (preg_match('/^!\[[^\]]*\]\([^)]*\)$/', trim($line)) || trim($line) === '---' || demo_name($line) !== null) {
-            continue; // 사진, 구분선, 움직이는 그림
+        if (preg_match('/^!\[[^\]]*\]\([^)]*\)$/', trim($line)) || trim($line) === '---' || trim($line) === FOLD_CLOSE || demo_name($line) !== null) {
+            continue; // 사진, 구분선, 접은글 닫는 줄, 움직이는 그림
+        }
+        if (preg_match(FOLD_OPEN_PATTERN, $line, $m)) {
+            $lines[] = $m[1]; // 접은글 제목은 한 줄 글로
+            continue;
         }
         if (preg_match('/^\\\\([#>!:\-`|]|\d)/', $line)) {
             $lines[] = substr($line, 1);

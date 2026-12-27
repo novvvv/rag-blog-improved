@@ -32,11 +32,11 @@ $heading = isset($filter['all']) ? 'All Posts' : (isset($filter['tag']) ? '#' . 
 
   <?php
   // Notice: 글 관리에서 '고정'한 글(카테고리 상관없이, 최근 고정한 것부터) 전부 + 공지 카테고리 글로 5개까지 채운다.
-  // Recent: 공지도 고정 글도 아닌 글 10개 (같은 글이 두 단에 겹쳐 나오지 않게)
+  // Recent: 공지도 고정 글도 아닌 글 5개 (같은 글이 두 단에 겹쳐 나오지 않게)
   $pinned = array_values(array_filter($items, fn($item) => $item['pinned_at'] !== null));
   usort($pinned, fn($a, $b) => $b['pinned_at'] <=> $a['pinned_at']);
   $notices = array_merge($pinned, array_slice(array_values(array_filter($items, fn($item) => $item['page'] === 'notice' && $item['pinned_at'] === null)), 0, max(0, 5 - count($pinned))));
-  $recent = array_slice(array_values(array_filter($items, fn($item) => $item['page'] !== 'notice' && $item['pinned_at'] === null)), 0, 10);
+  $recent = array_slice(array_values(array_filter($items, fn($item) => $item['page'] !== 'notice' && $item['pinned_at'] === null)), 0, 5);
   ?>
   <div class="board">
     <?php foreach ([['Notice', $notices, false], ['Recent', $recent, true]] as [$label, $list, $withMore]): ?>
@@ -51,7 +51,7 @@ $heading = isset($filter['all']) ? 'All Posts' : (isset($filter['tag']) ? '#' . 
         <?php else: ?>
           <p class="empty"><?= t('아직 글이 없어요.') ?></p>
         <?php endif ?>
-        <?php if ($withMore && $items): ?><a class="more" href="/posts">All posts →</a><?php endif ?>
+        <?php if ($withMore && $items): ?><a class="more" href="/posts">All posts</a><?php endif ?>
       </section>
     <?php endforeach ?>
   </div>

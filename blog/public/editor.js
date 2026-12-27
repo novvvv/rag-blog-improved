@@ -29,6 +29,7 @@ const UPLOAD_SRC = /^\/uploads\/[0-9a-f]{32}\.(?:jpg|png|gif|webp)$/;
 const DEMOS = JSON.parse(document.getElementById("demo-names").textContent); // 움직이는 그림: 이름 → 설명 (src/markdown.php)
 const CODE_LANGS = JSON.parse(document.getElementById("code-langs").textContent); // 코드 칸 언어: 키 → 이름 (src/markdown.php)
 const CODE_FOLD_LINES = 10; // 코드 칸을 접을 수 있는 줄 수. 글 화면(public/theme.js)과 같은 기준
+const FOLD_DEFAULT_TITLE = "더보기"; // 제목을 비운 접은글의 제목
 const MAX_TAGS = 10;
 const MAX_TAG_LENGTH = 20;
 
@@ -37,6 +38,7 @@ document.execCommand("defaultParagraphSeparator", false, "p"); // Enter = 새 <p
 document.execCommand("styleWithCSS", false, false);             // 굵게 = <b> (style 속성 대신 태그)
 titleInput.value = initial.title;
 editor.innerHTML = initial.html || "<p><br></p>";
+prepareFolds(editor);
 prepareCode(editor);
 prepareTables(editor);
 prepareFigures(editor);
@@ -238,9 +240,9 @@ toolbar.addEventListener("click", (event) => {
   if (!button) return;
   const cmd = button.dataset.cmd;
   if (cmd === "photo") { $("#photo-input").click(); return; }
-  const cell = document.activeElement?.closest?.(TABLE_CELL);
-  if (cell && ["quote", "insertUnorderedList", "insertOrderedList", "hr"].includes(cmd)) return; // 표 칸 안에는 문장 꾸밈만
-  if (cell) cell.focus(); else editor.focus();
+  const cell = document.activeElement?.closest?.(`${TABLE_CELL}, .fold-title`);
+  if (cell && ["quote", "insertUnorderedList", "insertOrderedList", "hr", "fold"].includes(cmd)) return; // 표 칸 · 접은글 제목에는 문장 꾸밈만
+  focusEditing();
   if (cmd === "quote") {
     document.execCommand("formatBlock", false, closestBlock()?.closest("blockquote") ? "<p>" : "<blockquote>");
   } else if (cmd === "link") {
@@ -253,6 +255,8 @@ toolbar.addEventListener("click", (event) => {
     insertCode();
   } else if (cmd === "table") {
     insertTable();
+  } else if (cmd === "fold") {
+    insertFold();
   } else {
     document.execCommand(cmd);
   }
@@ -261,8 +265,8 @@ toolbar.addEventListener("click", (event) => {
 });
 
 $("#block-format").addEventListener("change", (event) => {
-  if (document.activeElement?.closest?.(TABLE_CELL)) return; // 표 칸은 제목으로 바꾸지 않는다
-  editor.focus();
+  if (document.activeElement?.closest?.(`${TABLE_CELL}, .fold-title`)) return; // 표 칸 · 접은글 제목은 제목으로 바꾸지 않는다
+  focusEditing();
   document.execCommand("formatBlock", false, `<${event.target.value}>`);
   markDirty();
 });
@@ -422,16 +426,18 @@ async function uploadFiles(files) {
 // 사진 칸: 글자처럼 고쳐지지 않게 막고, × 버튼(지우기)과 클릭(사진 설명 쓰기)을 단다
 function prepareFigures(root) {
   root.querySelectorAll("figure").forEach((figure) => {
-    if (figure.classList.contains("uploading") || figure.querySelector(".figure-remove")) return;
+    if (figure.classList.contains("uploading") || figure.querySelector(":scope > .figure-remove")) return;
     figure.contentEditable = "false";
     const remove = document.createElement("button");
     remove.type = "button";
     remove.className = "figure-remove";
     remove.textContent = "×";
-    remove.setAttribute("aria-label", figure.classList.contains("table") ? "표 지우기" : figure.classList.contains("code") ? "코드 칸 지우기" : "사진 지우기");
-    remove.addEventListener("click", () => { figure.remove(); markDirty(); });
+    const fold = figure.classList.contains("fold");
+    remove.setAttribute("aria-label", fold ? "접은글 풀기 (안의 글은 남아요)" : figure.classList.contains("table") ? "표 지우기" : figure.classList.contains("code") ? "코드 칸 지우기" : "사진 지우기");
+    if (fold) remove.title = "접은글 풀기 (안의 글은 남아요)";
+    remove.addEventListener("click", () => { if (fold) unwrapFold(figure); else figure.remove(); markDirty(); });
     figure.append(remove);
-    figure.querySelector("img")?.addEventListener("click", (event) => {
+    figure.querySelector(":scope > img")?.addEventListener("click", (event) => {
       const description = prompt("사진 설명 (화면 읽기 프로그램이 읽어 줍니다)", event.target.alt);
       if (description !== null) { event.target.alt = description.trim(); markDirty(); }
     });
@@ -513,7 +519,7 @@ function leaveCode(figure, side) {
     target.append(document.createElement("br"));
     if (side === "after") figure.after(target); else figure.before(target);
   }
-  editor.focus();
+  (target.parentElement.closest(".fold-body") ?? editor).focus();
   const range = document.createRange();
   range.selectNodeContents(target);
   range.collapse(side === "after");
@@ -524,11 +530,13 @@ function leaveCode(figure, side) {
 
 // 본문 맨 끝이 코드 칸·사진·구분선이면 그 아래에 글을 이어 쓸 수 없으므로 빈 문단을 하나 둔다 (빈 문단은 저장되지 않는다)
 function ensureTrailingParagraph() {
-  const last = editor.lastElementChild;
-  if (last && ["FIGURE", "HR"].includes(last.tagName)) {
-    const paragraph = document.createElement("p");
-    paragraph.append(document.createElement("br"));
-    editor.append(paragraph);
+  for (const box of [editor, ...editor.querySelectorAll(".fold-body")]) {
+    const last = box.lastElementChild;
+    if (!last || ["FIGURE", "HR"].includes(last.tagName)) {
+      const paragraph = document.createElement("p");
+      paragraph.append(document.createElement("br"));
+      box.append(paragraph);
+    }
   }
 }
 
@@ -564,8 +572,7 @@ function insertCode() {
 
 // 코드 칸·표를 넣는다: 빈 문단에 있으면 그 문단을 바꾸고, 아니면 지금 문단 뒤에
 function placeBlock(figure) {
-  let block = closestBlock();
-  while (block && block.parentElement !== editor) block = block.parentElement;
+  const block = topBlock(closestBlock());
   if (block?.tagName === "P" && !block.textContent.trim() && !block.querySelector("img")) {
     block.replaceWith(figure);
     if (!figure.nextElementSibling) {
@@ -588,7 +595,7 @@ function placeBlock(figure) {
 // 서버가 그린 <div class="table-wrap"><table>(src/markdown.php)를 열 때 이 상자로 바꾸고, 저장할 때는 | 줄로 쓴다 (tableMarkdown)
 const TABLE_CELL = "figure.table th, figure.table td";
 
-function tableBlock(rows) {
+function tableBlock(rows, widths = null) {
   const figure = document.createElement("figure");
   figure.className = "table";
   const table = document.createElement("table");
@@ -612,8 +619,119 @@ function tableBlock(rows) {
     });
     tools.append(button);
   }
-  figure.append(table, tools);
+  const guide = document.createElement("div");
+  guide.className = "col-guide";
+  guide.hidden = true;
+  figure.append(table, tools, guide);
+  setTableWidths(figure, widths);
+  watchColumnResize(figure);
   return figure;
+}
+
+// ── 칸 너비 ── 칸 사이 경계를 끌면 두 칸의 너비가 바뀌고(합은 그대로), 경계를 두 번 누르면 글자에 맞춘 너비로 돌아간다.
+// 너비는 <col style="width:%">로 들고 있다가 저장할 때 칸 나눔 줄의 - 개수로 쓴다 (tableMarkdown)
+const MIN_COLUMN = 6; // %
+
+function tableWidths(figure) {
+  const columns = [...figure.querySelectorAll("col")];
+  return columns.length ? columns.map((col) => parseFloat(col.style.width)) : null;
+}
+
+function setTableWidths(figure, widths) {
+  const table = figure.querySelector("table");
+  table.querySelector("colgroup")?.remove();
+  table.classList.toggle("sized", Boolean(widths));
+  if (!widths) return;
+  const total = widths.reduce((a, b) => a + b, 0);
+  const group = document.createElement("colgroup");
+  widths.forEach((width) => {
+    const col = document.createElement("col");
+    col.style.width = `${Math.round((width / total) * 1000) / 10}%`;
+    group.append(col);
+  });
+  table.prepend(group);
+}
+
+// 지금 보이는 칸 너비(%) — 너비를 정하지 않은 표도 처음 끌 때 여기서 시작한다
+function measuredWidths(figure) {
+  const table = figure.querySelector("table");
+  const total = table.getBoundingClientRect().width;
+  return [...tableRows(figure)[0].cells].map((cell) => (cell.getBoundingClientRect().width / total) * 100);
+}
+
+// 포인터가 칸 경계(오른쪽 칸과의 사이) 가까이면 그 왼쪽 칸 번호, 아니면 -1
+function columnEdgeAt(figure, event) {
+  // event.target 대신 좌표로 찾는다: 끄는 동안(포인터 캡처)과 그 뒤 dblclick은 target이 표 전체라서
+  const cell = document.elementFromPoint(event.clientX, event.clientY)?.closest?.("th, td");
+  if (!cell || !figure.contains(cell)) return -1;
+  const box = cell.getBoundingClientRect();
+  const last = cell.parentElement.cells.length - 1;
+  if (box.right - event.clientX <= 5 && cell.cellIndex < last) return cell.cellIndex;
+  if (event.clientX - box.left <= 5 && cell.cellIndex > 0) return cell.cellIndex - 1;
+  return -1;
+}
+
+function showColumnGuide(figure, edge) {
+  const guide = figure.querySelector(".col-guide");
+  if (edge < 0) { guide.hidden = true; return; }
+  const cell = tableRows(figure)[0].cells[edge];
+  const table = figure.querySelector("table").getBoundingClientRect();
+  guide.style.left = `${cell.getBoundingClientRect().right - figure.getBoundingClientRect().left}px`;
+  guide.style.top = `${table.top - figure.getBoundingClientRect().top}px`;
+  guide.style.height = `${table.height}px`;
+  guide.hidden = false;
+}
+
+function watchColumnResize(figure) {
+  const table = figure.querySelector("table");
+  let drag = null;
+  table.addEventListener("pointermove", (event) => {
+    if (drag) {
+      const delta = ((event.clientX - drag.x) / drag.total) * 100;
+      const pair = drag.start[drag.edge] + drag.start[drag.edge + 1];
+      const left = Math.min(Math.max(drag.start[drag.edge] + delta, MIN_COLUMN), pair - MIN_COLUMN);
+      const widths = [...drag.start];
+      widths[drag.edge] = left;
+      widths[drag.edge + 1] = pair - left;
+      setTableWidths(figure, widths);
+      showColumnGuide(figure, drag.edge);
+      drag.moved = true;
+      return;
+    }
+    const edge = columnEdgeAt(figure, event);
+    figure.classList.toggle("col-edge", edge >= 0);
+    showColumnGuide(figure, edge);
+  });
+  table.addEventListener("pointerleave", () => {
+    if (drag) return;
+    figure.classList.remove("col-edge");
+    showColumnGuide(figure, -1);
+  });
+  table.addEventListener("pointerdown", (event) => {
+    const edge = columnEdgeAt(figure, event);
+    if (edge < 0 || event.button !== 0) return;
+    event.preventDefault(); // 칸에 커서를 두거나 글자를 고르지 않게
+    table.setPointerCapture(event.pointerId);
+    const start = tableWidths(figure) ?? measuredWidths(figure);
+    drag = { edge, x: event.clientX, total: table.getBoundingClientRect().width, start, moved: false };
+    figure.classList.add("col-resizing");
+  });
+  const stop = (event) => {
+    if (!drag) return;
+    if (table.hasPointerCapture(event.pointerId)) table.releasePointerCapture(event.pointerId);
+    if (drag.moved) markDirty();
+    drag = null;
+    figure.classList.remove("col-resizing");
+  };
+  table.addEventListener("pointerup", stop);
+  table.addEventListener("pointercancel", stop);
+  table.addEventListener("dblclick", (event) => {
+    if (columnEdgeAt(figure, event) < 0 || !tableWidths(figure)) return;
+    event.preventDefault();
+    setTableWidths(figure, null);
+    showColumnGuide(figure, -1);
+    markDirty();
+  });
 }
 
 function tableCell(tag, html = "") {
@@ -667,6 +785,11 @@ function addTableRow(figure, cell, column = 0) {
 
 function addTableColumn(figure, cell) {
   const index = cell ? cell.cellIndex + 1 : tableRows(figure)[0].cells.length;
+  const widths = tableWidths(figure);
+  if (widths) { // 새 칸은 지금 평균 너비만큼. setTableWidths가 합을 100%로 맞추면서 나머지가 같은 비율로 줄어든다
+    widths.splice(index, 0, widths.reduce((a, b) => a + b, 0) / widths.length);
+    setTableWidths(figure, widths);
+  }
   tableRows(figure).forEach((row) => {
     const added = tableCell(row.parentElement.tagName === "THEAD" ? "th" : "td");
     row.insertBefore(added, row.cells[index] ?? null);
@@ -689,6 +812,8 @@ function removeTableColumn(figure, cell) {
   if (!cell || width <= 1) { toast("칸이 하나뿐이에요. 표를 지우려면 × 를 누르세요"); return; }
   const index = cell.cellIndex;
   const row = cell.parentElement;
+  const widths = tableWidths(figure);
+  if (widths) { widths.splice(index, 1); setTableWidths(figure, widths); } // 남은 칸이 같은 비율로 나눠 갖는다
   tableRows(figure).forEach((each) => each.cells[index]?.remove());
   focusCell(row.cells[Math.min(index, row.cells.length - 1)]);
 }
@@ -758,7 +883,8 @@ function prepareTables(root) {
   root.querySelectorAll("div.table-wrap").forEach((wrap) => {
     const table = wrap.querySelector("table");
     if (!table) { wrap.remove(); return; }
-    wrap.replaceWith(tableBlock([...table.rows].map((row) => [...row.cells].map((cell) => cell.innerHTML))));
+    const columns = [...table.querySelectorAll("col")].map((col) => parseFloat(col.style.width));
+    wrap.replaceWith(tableBlock([...table.rows].map((row) => [...row.cells].map((cell) => cell.innerHTML)), columns.length ? columns : null));
   });
 }
 
@@ -775,13 +901,156 @@ function tableMarkdown(figure) {
   if (!rows.length || !rows.some((cells) => cells.some(Boolean))) return null;
   const width = Math.max(...rows.map((cells) => cells.length));
   const line = (cells) => `| ${Array.from({ length: width }, (_, i) => cells[i] ?? "").join(" | ")} |`;
-  return [line(rows[0]), `|${" --- |".repeat(width)}`, ...rows.slice(1).map(line)].join("\n");
+  const widths = tableWidths(figure);
+  // 너비를 정한 표는 칸마다 - 를 너비(%)만큼 (최소 4개: 모두 --- 인 줄은 '너비 안 정함'이라서)
+  const separator = widths && widths.length === width
+    ? `|${widths.map((w) => ` ${"-".repeat(Math.max(4, Math.round(w)))} |`).join("")}`
+    : `|${" --- |".repeat(width)}`;
+  return [line(rows[0]), separator, ...rows.slice(1).map(line)].join("\n");
+}
+
+// ── 접은글 ────────────────────────────────────────────
+// 제목 한 줄과 안의 글로 된 상자. 글 화면에서는 제목만 보이고 누르면 펼쳐진다 (src/markdown.php의 +++ → <details>).
+// 안의 글은 본문과 똑같이 쓴다: 문단, 꾸밈, 목록, 사진, 코드 칸, 표, 접은글까지.
+// 「접은글」 버튼: 문단들을 골라 두고 누르면 그 문단들을 접은글로 묶고, 아니면 빈 접은글을 넣는다. 그다음 제목 칸으로 간다.
+// 제목에서 Enter · ↓ 는 안의 글로, 안의 글 맨 앞에서 ↑ 는 제목으로, 맨 끝에서 ↓ 는 접은글 아래로 나간다.
+// 제목 왼쪽 꺾쇠는 편집기 안에서만 접어 두는 것 (저장과는 상관없음). × 는 접은글을 풀고 안의 글은 본문에 남긴다
+function foldBlock(titleHTML = "", children = []) {
+  const figure = document.createElement("figure");
+  figure.className = "fold";
+  const head = document.createElement("div");
+  head.className = "fold-head";
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.className = "fold-toggle";
+  toggle.setAttribute("aria-label", "편집기에서 접기 · 펼치기");
+  toggle.setAttribute("aria-expanded", "true");
+  toggle.addEventListener("mousedown", (event) => event.preventDefault());
+  toggle.addEventListener("click", () => {
+    const collapsed = figure.classList.toggle("collapsed");
+    toggle.setAttribute("aria-expanded", String(!collapsed));
+  });
+  const title = document.createElement("div");
+  title.className = "fold-title";
+  title.contentEditable = "true";
+  title.dataset.placeholder = `접은글 제목 (비워 두면 '${FOLD_DEFAULT_TITLE}')`;
+  title.innerHTML = titleHTML;
+  title.addEventListener("input", () => { if (!title.textContent.trim() && !title.querySelector("img")) title.innerHTML = ""; }); // 비면 안내 글자가 보이게
+  head.append(toggle, title);
+  const body = document.createElement("div");
+  body.className = "fold-body";
+  body.contentEditable = "true";
+  body.append(...children);
+  figure.append(head, body);
+  return figure;
+}
+
+// 서버가 그린 <details class="fold">(src/markdown.php)를 열 때 이 상자로 바꾼다. 안의 글(코드 칸·표 …)은 그대로 옮긴다
+function prepareFolds(root) {
+  let details;
+  while ((details = root.querySelector("details.fold"))) {
+    const summary = details.querySelector(":scope > summary");
+    const body = details.querySelector(":scope > .fold-body");
+    details.replaceWith(foldBlock(summary?.innerHTML ?? "", body ? [...body.childNodes] : []));
+  }
+}
+
+function insertFold() {
+  const selection = getSelection();
+  let moved = [];
+  if (selection.rangeCount && !selection.isCollapsed && editor.contains(selection.anchorNode)) {
+    const range = selection.getRangeAt(0);
+    const element = (node) => (node.nodeType === Node.TEXT_NODE ? node.parentElement : node);
+    const first = topBlock(element(range.startContainer));
+    const last = topBlock(element(range.endContainer));
+    if (first && last && first.parentElement === last.parentElement) {
+      for (let node = first; node; node = node.nextSibling) {
+        moved.push(node);
+        if (node === last) break;
+      }
+    }
+  }
+  const figure = foldBlock();
+  if (moved.length) {
+    moved[0].before(figure);
+    figure.querySelector(".fold-body").append(...moved);
+  } else {
+    placeBlock(figure);
+  }
+  ensureTrailingParagraph();
+  prepareFigures(editor);
+  focusCell(figure.querySelector(".fold-title"));
+}
+
+// 접은글 풀기: 제목(쓴 경우)과 안의 글을 그 자리에 남기고 상자만 없앤다
+function unwrapFold(figure) {
+  const nodes = [...figure.querySelector(".fold-body").childNodes]
+    .filter((node) => !(node.tagName === "P" && !node.textContent.trim() && !node.querySelector("img")));
+  const title = figure.querySelector(".fold-title");
+  if (title.textContent.trim()) {
+    const paragraph = document.createElement("p");
+    paragraph.innerHTML = title.innerHTML;
+    nodes.unshift(paragraph);
+  }
+  figure.replaceWith(...nodes);
+  if (!editor.firstElementChild) editor.innerHTML = "<p><br></p>";
+  ensureTrailingParagraph();
+}
+
+// 상자(host) 안 node의 앞이나 끝에 커서를 둔다
+function caretInto(host, node, atStart) {
+  host.focus();
+  const range = document.createRange();
+  range.selectNodeContents(node);
+  range.collapse(atStart);
+  const selection = getSelection();
+  selection.removeAllRanges();
+  selection.addRange(range);
+}
+
+editor.addEventListener("keydown", (event) => {
+  if (event.isComposing || event.altKey || event.metaKey || event.ctrlKey || event.shiftKey) return;
+  const target = event.target;
+  if (target.classList?.contains("fold-title")) {
+    const figure = target.closest("figure.fold");
+    const body = figure.querySelector(".fold-body");
+    if (event.key === "Enter" || event.key === "ArrowDown") {
+      event.preventDefault();
+      if (figure.classList.contains("collapsed")) leaveCode(figure, "after");
+      else caretInto(body, body.firstElementChild ?? body, true);
+    } else if (event.key === "ArrowUp") {
+      event.preventDefault();
+      leaveCode(figure, "before");
+    }
+  } else if (target.classList?.contains("fold-body")) {
+    const figure = target.closest("figure.fold");
+    if (event.key === "ArrowDown" && caretAtEdge(target, true)) {
+      event.preventDefault();
+      leaveCode(figure, "after");
+    } else if (event.key === "ArrowUp" && caretAtEdge(target, false)) {
+      event.preventDefault();
+      const title = figure.querySelector(".fold-title");
+      caretInto(title, title, false);
+    }
+  }
+});
+
+// 툴바를 누른 뒤: 커서가 있던 곳(본문, 접은글 안, 표 칸)을 그대로 쓰고, 편집기 밖이었으면 본문에 초점을 둔다
+function focusEditing() {
+  const active = document.activeElement;
+  if (active && editor.contains(active) && active.isContentEditable) return;
+  editor.focus();
+}
+
+// node를 품은 맨 바깥 블록 (본문의 바로 아래, 또는 접은글 안의 바로 아래). 본문 밖이면 null
+function topBlock(node) {
+  while (node && node.parentElement && node.parentElement !== editor && !node.parentElement.classList.contains("fold-body")) node = node.parentElement;
+  return node?.parentElement ? node : null;
 }
 
 // 지금 커서가 있는 문단 뒤에 블록(사진 등)을 넣는다. 커서가 본문 밖이면 맨 끝에
 function insertBlockAtCaret(node) {
-  let block = closestBlock();
-  while (block && block.parentElement !== editor) block = block.parentElement;
+  const block = topBlock(closestBlock());
   if (block) block.after(node); else editor.append(node);
   if (!node.nextElementSibling) {
     const paragraph = document.createElement("p");
@@ -833,6 +1102,11 @@ function blockOf(node, out) {
   } else if (tag === "FIGURE" && node.classList.contains("table")) {
     const table = tableMarkdown(node);
     if (table) out.push(table);
+  } else if (tag === "FIGURE" && node.classList.contains("fold")) {
+    // 접은글: "+++ 제목" 줄, 안의 글, "+++" 줄. 제목과 안이 모두 비면 저장하지 않는다
+    const title = inline(node.querySelector(".fold-title")).replace(/\s*\n+\s*/g, " ").trim();
+    const inner = serialize(node.querySelector(".fold-body"));
+    if (title || inner) out.push(`+++ ${title || FOLD_DEFAULT_TITLE}\n${inner ? `${inner}\n` : ""}+++`);
   } else if (tag === "FIGURE" && node.dataset.demo) {
     // 움직이는 그림 (src/markdown.php의 DEMOS). 편집기에서는 이름표 상자로 보이고, "::: 이름" 한 줄로 저장한다
     if (/^[a-z0-9-]+$/.test(node.dataset.demo)) out.push(`::: ${node.dataset.demo}`);

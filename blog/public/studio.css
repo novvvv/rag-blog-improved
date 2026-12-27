@@ -111,9 +111,30 @@ code { font-size: 0.92em; padding: 1px 4px; background: var(--hover); }
 .prose figure.table .table-tools button { padding: 0; color: var(--muted); background: none; border: 0; cursor: pointer; }
 .prose figure.table .table-tools button:hover { color: var(--ink); }
 .prose figure.table .figure-remove { top: auto; bottom: -4px; right: 0; width: 22px; height: 22px; font-size: 14px; }
+/* 칸 너비: 경계에 가면 커서가 ↔ 로 바뀌고 세로 안내선이 보인다. 너비를 정한 표는 그 너비 그대로(fixed) */
+.prose figure.table table.sized { table-layout: fixed; }
+.prose figure.table table.sized th, .prose figure.table table.sized td { min-width: 0; overflow-wrap: anywhere; }
+.prose figure.table.col-edge table, .prose figure.table.col-resizing table { cursor: col-resize; }
+.prose figure.table.col-resizing { user-select: none; }
+/* 접은글 (editor.js의 foldBlock). 글 화면처럼 꺾쇠 + 제목, 안의 글은 왼쪽 가는 선 안에서 그대로 쓴다 */
+.prose figure.fold { margin: 1.4em 0; text-align: left; }
+.prose figure.fold .fold-head { display: flex; align-items: baseline; gap: 10px; padding-right: 28px; }
+.prose figure.fold .fold-toggle { flex: none; width: 16px; height: 16px; padding: 0; color: var(--muted); background: none; border: 0; cursor: pointer; }
+.prose figure.fold .fold-toggle::before { content: ""; display: block; width: 5px; height: 5px; margin: 0 auto; border-right: 1px solid currentColor; border-bottom: 1px solid currentColor; transform: translateY(-1px) rotate(45deg); transition: transform 0.2s; }
+.prose figure.fold.collapsed .fold-toggle::before { transform: translateY(1px) rotate(-45deg); }
+.prose figure.fold .fold-toggle:hover { color: var(--ink); }
+.prose figure.fold .fold-title { flex: 1; min-width: 0; color: var(--ink); outline: none; }
+.prose figure.fold .fold-title:empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
+.prose figure.fold .fold-body { min-height: 1.9em; margin: 0.6em 0 0 7px; padding-left: 18px; border-left: 1px solid var(--rule); outline: none; }
+.prose figure.fold .fold-body:focus-within { border-left-color: var(--muted); }
+.prose figure.fold .fold-body > :last-child { margin-bottom: 0; }
+.prose figure.fold.collapsed .fold-body { display: none; }
+.prose figure.fold > .figure-remove { top: 2px; right: 0; width: 22px; height: 22px; font-size: 14px; }
+.prose figure.table .col-guide { position: absolute; width: 1px; margin-left: -0.5px; background: var(--muted); pointer-events: none; }
+.prose figure.table.col-resizing .col-guide { background: var(--ink); }
 .prose figure.uploading { padding: 36px; font-family: var(--sans); font-size: 13px; color: var(--muted); border: 1px dashed var(--muted); }
 .figure-remove { position: absolute; top: 8px; right: 8px; width: 28px; height: 28px; padding: 0; font-size: 16px; line-height: 1; color: var(--white); background: rgba(29, 29, 27, 0.75); border: 0; opacity: 0; transition: opacity 0.15s; }
-.prose figure:hover .figure-remove, .figure-remove:focus-visible { opacity: 1; }
+.prose figure:hover > .figure-remove, .figure-remove:focus-visible { opacity: 1; } /* > : 접은글에 올리면 안의 사진 · 표의 × 까지 뜨지 않게 */
 
 .drop-hint { position: fixed; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none; background: rgba(29, 29, 27, 0.35); }
 .drop-hint span { padding: 18px 28px; font-size: 15px; background: var(--white); border: 1px dashed var(--ink); }
