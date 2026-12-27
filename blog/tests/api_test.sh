@@ -94,6 +94,33 @@ check "없는 카테고리 → 400" 400 "$(api POST /api/posts '{"title":"t","bo
 check "태그 11개 → 400" 400 "$(api POST /api/posts "{\"title\":\"t\",\"body\":\"b\",\"tags\":[$(seq -s, 1 11)]}")"
 check "비공개 카테고리 더미 글은 고칠 수 없음 → 404" 404 "$(api GET /api/posts/26)"
 
+echo "고정 (글 관리 → 메인 Notice)"
+notice_has() { status "$B/" >/dev/null; python3 -c "import sys; b=open('$TMP/body').read(); s=b.split('<h2>Notice</h2>')[1].split('</section>')[0]; print('yes' if sys.argv[1] in s else 'no')" "$1"; }
+recent_has() { status "$B/" >/dev/null; python3 -c "import sys; b=open('$TMP/body').read(); s=b.split('<h2>Recent</h2>')[1].split('</section>')[0]; print('yes' if sys.argv[1] in s else 'no')" "$1"; }
+check "처음엔 Notice에 없음" no "$(notice_has '시험 글')"
+check "CSRF 없이 고정 → 403" 403 "$(status -b "$JAR" -d "pin=1" "$B/posts/$DRAFT/pin")"
+check "고정 → 303" 303 "$(status -b "$JAR" -d "csrf=$CSRF&pin=1" "$B/posts/$DRAFT/pin")"
+check "고정한 글은 Notice에" yes "$(notice_has '시험 글')"
+check "Recent에는 겹쳐 나오지 않음" no "$(recent_has '시험 글')"
+check "글 관리에 고정 표시" yes "$(status -b "$JAR" "$B/manage" >/dev/null; contains 'm-tag-pinned')"
+check "고정 해제 → 303" 303 "$(status -b "$JAR" -d "csrf=$CSRF&pin=0" "$B/posts/$DRAFT/pin")"
+check "해제하면 Notice에서 빠짐" no "$(notice_has '시험 글')"
+
+echo "카테고리 설명"
+desc_on() { status -b "lang=$2" "$B/?category=$1" >/dev/null; python3 -c "import re,sys; m=re.search(r'<p class=\"list-desc\">(.*?)</p>', open('$TMP/body').read()); print(m.group(1) if m else '')"; }
+check "CSRF 없이 저장 → 403" 403 "$(status -b "$JAR" --data-urlencode "desc[ai][ko]=x" "$B/categories")"
+check "로그인 없이 저장 → 403" 403 "$(status --data-urlencode "desc[ai][ko]=x" "$B/categories")"
+check "처음엔 설명 없음" "" "$(desc_on ai ko)"
+check "설명 저장 → 303" 303 "$(status -b "$JAR" -d "csrf=$CSRF" --data-urlencode "desc[ai][ko]=AI로 일하는   방법
+두 줄" --data-urlencode "desc[ai][ja]=AIで働く方法" --data-urlencode "desc[없는것][ko]=무시" "$B/categories")"
+check "한국어판 목록에 설명 (한 줄로)" "AI로 일하는 방법 두 줄" "$(desc_on ai ko)"
+check "일본어판에는 일본어 설명" "AIで働く方法" "$(desc_on ai ja)"
+check "다른 카테고리에는 없음" "" "$(desc_on study ko)"
+check "글 관리 칸에 저장한 값" yes "$(status -b "$JAR" "$B/manage" >/dev/null; contains 'value="AIで働く方法"')"
+check "설명의 HTML은 글자로" "&lt;b&gt;굵게&lt;/b&gt;" "$(status -b "$JAR" -d "csrf=$CSRF" --data-urlencode "desc[ai][ko]=<b>굵게</b>" "$B/categories" >/dev/null; desc_on ai ko)"
+check "200자 넘으면 저장 안 함" "&lt;b&gt;굵게&lt;/b&gt;" "$(status -b "$JAR" -d "csrf=$CSRF" --data-urlencode "desc[ai][ko]=$(printf '가%.0s' $(seq 201))" "$B/categories" >/dev/null; desc_on ai ko)"
+check "비우면 설명이 빠짐" "" "$(status -b "$JAR" -d "csrf=$CSRF" --data-urlencode "desc[ai][ko]=" "$B/categories" >/dev/null; desc_on ai ko)"
+
 echo "비공개 글"
 check "비공개로 발행 → 201" 201 "$(api POST /api/posts '{"title":"비공개 시험","body":"운영진만","visibility":"private"}')"
 PRIVATE=$(json "d['id']")

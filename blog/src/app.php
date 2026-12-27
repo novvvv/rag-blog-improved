@@ -15,8 +15,8 @@ require __DIR__ . '/about.php';    // 메인의 논문·수상 목록    // 글�
 // ── 게시글 ─────────────────────────────────────────────
 // page에는 어느 카테고리의 글인지 적는다.
 //   공개:   notice(Notice 공지), study(Study 스터디), infra(Study / Infra), cs(Interview 기술면접), backend(Interview / Backend), cs_infra(Interview / Infra),
-//           project(Project 개인 프로젝트 개발 일지), observer(Project / Observer), troubleshooting(Troubleshooting 문제 해결 기록),
-//           algorithm(Algorithm 문제 풀이), research(Research 논문·연구 기록)
+//           project(Project 개인 프로젝트 개발 일지), observer(Project / Observer), ai(AI Workflow: Claude 등 AI로 일하는 법. 화면에서는 이름 앞에 주황 별),
+//           troubleshooting(Troubleshooting 문제 해결 기록), algorithm(Algorithm 문제 풀이), research(Research 논문·연구 기록)
 //   비공개: user_data(회원 명부), cartel(운영진 게시판)
 // 무엇이 비공개 정보인지는 README.md의 '보호 대상 정보' 표를 따른다.
 // 글쓰기로 생긴 상태도 있다: status(published 발행 / draft 임시저장), visibility(public 전체 공개 / private 비공개).
@@ -24,8 +24,12 @@ require __DIR__ . '/about.php';    // 메인의 논문·수상 목록    // 글�
 // 방문객에게는 '발행 + 전체 공개 + 공개 카테고리' 글만 보인다. 표 구조는 blog/README.md의 ERD.
 
 const PROTECTED_PAGES = ['user_data', 'cartel'];                               // 블로그 화면에 보여주지 않는 비공개 카테고리
-const CATEGORY_NAMES = ['notice' => 'Notice', 'study' => 'Study', 'infra' => 'Infra', 'cs' => 'Interview', 'backend' => 'Backend', 'cs_infra' => 'Infra', 'project' => 'Project', 'observer' => 'Observer', 'troubleshooting' => 'Troubleshooting', 'algorithm' => 'Algorithm', 'research' => 'Research']; // 화면에 보이는 카테고리 이름 (영어라 한국어판·일본어판 같음). 이 순서대로 나온다. 하위는 상위 바로 뒤에
+const CATEGORY_NAMES = ['notice' => 'Notice', 'study' => 'Study', 'infra' => 'Infra', 'cs' => 'Interview', 'backend' => 'Backend', 'cs_infra' => 'Infra', 'project' => 'Project', 'observer' => 'Observer', 'ai' => 'AI Workflow', 'troubleshooting' => 'Troubleshooting', 'algorithm' => 'Algorithm', 'research' => 'Research']; // 화면에 보이는 카테고리 이름 (영어라 한국어판·일본어판 같음). 이 순서대로 나온다. 하위는 상위 바로 뒤에
 const CATEGORY_PARENTS = ['infra' => 'study', 'backend' => 'cs', 'cs_infra' => 'cs', 'observer' => 'project']; // 하위 카테고리 → 상위. ?category=cs 는 하위(Backend, Infra) 글까지 보여준다
+// 카테고리 이름 앞에 붙이는 그림 (블로그 화면에서만. 글쓰기·관리 화면은 이름만). AI Workflow: Claude 느낌의 주황 별
+const CATEGORY_ICONS = [
+    'ai' => '<svg class="cat-icon" viewBox="0 0 24 24" aria-hidden="true"><path fill="#d97757" d="M12.50 11.00L13.20 2.60A1.2 1.2 0 0 0 10.80 2.60L11.50 11.00ZM12.94 11.40L16.84 6.28A1.2 1.2 0 0 0 14.78 5.04L12.09 10.89ZM13.11 11.89L20.27 8.25A1.2 1.2 0 0 0 19.00 6.21L12.58 11.05ZM12.98 12.53L19.75 13.47A1.2 1.2 0 0 0 19.84 11.07L13.02 11.54ZM12.65 12.91L19.91 17.57A1.2 1.2 0 0 0 21.04 15.45L13.12 12.03ZM12.09 13.11L14.68 18.79A1.2 1.2 0 0 0 16.74 17.55L12.94 12.60ZM11.48 12.99L10.64 21.18A1.2 1.2 0 0 0 13.04 21.22L12.48 13.01ZM11.08 12.63L7.07 18.42A1.2 1.2 0 0 0 9.17 19.58L11.95 13.12ZM10.89 12.11L3.39 15.96A1.2 1.2 0 0 0 4.66 18.00L11.42 12.95ZM11.01 11.48L4.42 10.67A1.2 1.2 0 0 0 4.38 13.07L10.99 12.48ZM11.37 11.08L4.89 6.68A1.2 1.2 0 0 0 3.72 8.78L10.88 11.95ZM11.95 10.88L9.07 4.25A1.2 1.2 0 0 0 6.98 5.41L11.08 11.37ZM14 12A2 2 0 1 1 10 12A2 2 0 1 1 14 12Z"/></svg>',
+];
 // 하위 이름은 겹칠 수 있다(Study / Infra, Interview / Infra). 그래서 글 묶음은 이름이 아니라 키(page)로 나눈다
 
 // 이 카테고리($page)의 글이 $category 목록에 들어가는지 (같거나, $category의 하위)
@@ -51,7 +55,8 @@ function db(): PDO
             status TEXT NOT NULL DEFAULT 'published' CHECK (status IN ('published', 'draft')),
             visibility TEXT NOT NULL DEFAULT 'public' CHECK (visibility IN ('public', 'private')),
             updated_at TEXT,
-            slug TEXT
+            slug TEXT,
+            pinned_at TEXT
         )");
         migrate($pdo); // 글쓰기 기능 전에 만든 DB에 빠진 열과 표를 더한다 (posts.php)
     }
@@ -147,6 +152,31 @@ function find_visible_post(int|string $key): ?array
     $query = db()->prepare("SELECT * FROM posts WHERE $condition AND " . (is_int($key) ? 'id' : 'slug') . ' = ?');
     $query->execute([$key]);
     return $query->fetch() ?: null;
+}
+
+// 화면에 쓰는 카테고리 이름 (HTML): 그림이 있으면 그림 + 이름
+function category_label(string $page): string
+{
+    return (CATEGORY_ICONS[$page] ?? '') . h(category_name($page));
+}
+
+// 카테고리 설명 (글 관리에서 적는다). [카테고리 => [언어 => 설명]]
+function category_descriptions(): array
+{
+    $all = [];
+    foreach (db()->query('SELECT page, lang, body FROM category_descriptions') as $row) {
+        $all[$row['page']][$row['lang']] = $row['body'];
+    }
+    return $all;
+}
+
+// 그 언어판 카테고리 목록 화면에 낼 설명. 없으면 null
+function category_description(string $page, string $lang): ?string
+{
+    $query = db()->prepare('SELECT body FROM category_descriptions WHERE page = ? AND lang = ?');
+    $query->execute([$page, $lang]);
+    $body = $query->fetchColumn();
+    return $body === false ? null : $body;
 }
 
 // 글 화면 주소. 발행한 글은 제목으로 만든 이름(posts.php의 slugify), 아직 이름이 없으면 번호

@@ -35,7 +35,7 @@
   `;
   document.head.append(style);
 
-  const BUILDERS = { "linear-vs-logistic": linearVsLogistic, sigmoid: sigmoidDemo };
+  const BUILDERS = { "linear-vs-logistic": linearVsLogistic, sigmoid: sigmoidDemo, "observer-flow": observerFlow };
   const redraws = [];
   figures.forEach((figure) => {
     const build = BUILDERS[figure.dataset.demo];
@@ -421,5 +421,420 @@
       setReadout(readout, [`z = ${num(Z)}  →  σ(z) = ${num(S, 3)}`, [S >= 0.5 ? "   1로 분류" : "   0으로 분류"]]);
     }
     return draw;
+  }
+  // ── Observer 수집 흐름: 서버 기록을 SSH로 읽어 오는 길 ──────────────────
+  // 서버에서는 cron이 1분마다 collect.sh를 돌려 data/날짜.jsonl에 한 줄씩 쌓는다.
+  // 내 컴퓨터에서는 화면을 열면 collector.ts가 읽기 전용 키로 SSH 접속해 마지막으로 받은 시각을 보내고,
+  // authorized_keys의 command="read.sh"가 무엇을 보내든 read.sh만 실행하게 하며, read.sh는 그 시각 뒤의 줄만 돌려준다.
+  // 이 그림만 Observer 대시보드의 모양을 빌린다: 검은 판, 옅은 격자, 고정폭 글자, 가는 선 위를 흐르는 흰 점, 빨강은 '지금'과 거절.
+
+  function observerFlow(figure) {
+    const SIM_MINUTE = 6000; // 그림 속 1분 = 실제 6초
+    const SPEED = 60000 / SIM_MINUTE;
+    const ATTACKS = ["cat ~/.ssh/id_rsa", "rm -rf ~", "sudo reboot", "docker stop api-db-1"];
+    const SVG = "http://www.w3.org/2000/svg";
+    observerStyle();
+
+    const caption = figure.querySelector("figcaption");
+    const controls = element("div", "demo-controls");
+    const panel = element("div", "of");
+    panel.setAttribute("role", "img");
+    panel.setAttribute("aria-label", "cron이 1분마다 collect.sh로 기록을 쌓고, collector.ts가 SSH로 마지막 시각을 보내면 read.sh가 그 뒤의 기록만 돌려주는 흐름");
+    figure.insertBefore(controls, caption);
+    figure.insertBefore(panel, caption);
+    panel.innerHTML = `
+      <div class="of-head"><b>Observer</b><span>수집 흐름</span><span class="of-clock"><i></i><time></time><em>×${SPEED}</em></span></div>
+      <div class="of-grid">
+        <p class="of-zone">MY MAC</p>
+        <section class="of-node" data-n="fe">
+          <header><span>APP</span><b>Observer FE</b></header>
+          <div class="of-big"><strong data-f="mem">–</strong><small>MEMORY</small></div>
+          <svg class="of-spark" viewBox="0 0 100 20" preserveAspectRatio="none"><polyline/></svg>
+          <p class="of-note" data-f="asof">아직 받은 기록 없음</p>
+        </section>
+        <section class="of-node" data-n="col">
+          <header><span>LIB</span><b>collector.ts</b></header>
+          <dl><dt>since</dt><dd data-f="since"></dd><dt>받음</dt><dd data-f="got">–</dd><dt>키</dt><dd>읽기 전용</dd></dl>
+        </section>
+        <p class="of-zone of-server">LIGHTSAIL</p>
+        <section class="of-node" data-n="read">
+          <header><span>SH</span><b>read.sh</b></header>
+          <dl><dt>인자</dt><dd data-f="arg">–</dd><dt>검사</dt><dd data-f="check">–</dd><dt>출력</dt><dd data-f="out">–</dd></dl>
+        </section>
+        <section class="of-node" data-n="gate">
+          <header><span>SSH</span><b>authorized_keys</b></header>
+          <dl><dt>받은 명령</dt><dd data-f="cmd">–</dd><dt>실행</dt><dd>read.sh</dd><dt>옵션</dt><dd>restrict</dd></dl>
+        </section>
+        <section class="of-node" data-n="data">
+          <header><span>data/</span><b data-f="file"></b></header>
+          <ol class="of-lines"></ol>
+        </section>
+        <section class="of-node" data-n="collect">
+          <header><span>SH</span><b>collect.sh</b></header>
+          <p class="of-src"><span>/proc</span><span>cgroup</span><span>docker</span></p>
+          <div class="of-cron"><span>cron</span><i></i><span>1분</span></div>
+        </section>
+      </div>
+      <ol class="of-log"></ol>
+      <svg class="of-wires" aria-hidden="true"></svg>`;
+
+    const $ = (selector) => panel.querySelector(selector);
+    const nodes = Object.fromEntries([...panel.querySelectorAll(".of-node")].map((node) => [node.dataset.n, node]));
+    const fields = Object.fromEntries([...panel.querySelectorAll("[data-f]")].map((node) => [node.dataset.f, node]));
+    const set = (name, text, bad = false) => { fields[name].textContent = text; fields[name].classList.toggle("bad", bad); };
+    const wiresSvg = $(".of-wires");
+    const svg = (tag, attrs = {}) => {
+      const node = document.createElementNS(SVG, tag);
+      Object.entries(attrs).forEach(([key, value]) => node.setAttribute(key, value));
+      return node;
+    };
+
+    // ── 시계: 화면에 보일 때만 흐르고, 멈춤을 누르면 선 위의 점도 그 자리에 선다
+    let clock = 0, lastFrame = null, frameId = 0, visible = false, paused = false;
+    const jobs = new Set();
+    const simStart = Math.floor(Date.now() / 60000) * 60000 + 35000;
+    const simNow = () => simStart + clock * SPEED;
+    const delay = (ms) => new Promise((done) => jobs.add({ at: clock + ms, done }));
+    const animate = (ms, step) => new Promise((done) => jobs.add({ start: clock, ms: reduceMotion ? 0 : ms, step, done }));
+    function frame(time) {
+      if (lastFrame !== null) clock += Math.min(50, time - lastFrame);
+      lastFrame = time;
+      for (const job of [...jobs]) {
+        if (job.step) {
+          const k = job.ms ? Math.min(1, (clock - job.start) / job.ms) : 1;
+          job.step(k);
+          if (k >= 1) { jobs.delete(job); job.done(); }
+        } else if (clock >= job.at) { jobs.delete(job); job.done(); }
+      }
+      const sim = simNow();
+      $(".of-clock time").textContent = stamp(sim / 1000, true);
+      $(".of-cron i").style.setProperty("--p", ((sim % 60000) / 60000).toFixed(3));
+      frameId = requestAnimationFrame(frame);
+    }
+    function setRunning() {
+      const run = visible && !paused && !document.hidden;
+      if (run && !frameId) { lastFrame = null; frameId = requestAnimationFrame(frame); }
+      if (!run && frameId) { cancelAnimationFrame(frameId); frameId = 0; }
+    }
+    document.addEventListener("visibilitychange", setRunning);
+
+    // ── 서버에 쌓인 기록: 시작할 때 5분치가 있고, collector.ts가 마지막으로 받은 것은 그중 셋째 줄
+    const two = (n) => String(n).padStart(2, "0");
+    function stamp(seconds, withSeconds = false) {
+      const d = new Date(seconds * 1000);
+      return `${two(d.getHours())}:${two(d.getMinutes())}${withSeconds ? `:${two(d.getSeconds())}` : ""}`;
+    }
+    let mem = 58 + Math.random() * 6;
+    const walk = () => (mem = Math.min(76, Math.max(48, mem + (Math.random() - 0.45) * 5)));
+    const firstMinute = Math.floor(simStart / 60000) * 60;
+    const records = Array.from({ length: 5 }, (_, i) => ({ at: firstMinute - (4 - i) * 60, mem: Math.round(walk()) }));
+    const seen = [];
+    let since = records[2].at;
+    let reading = null; // read.sh가 지금 꺼내는 기록의 기준 시각
+    const day = new Date(simStart);
+    fields.file.textContent = `${day.getFullYear()}-${two(day.getMonth() + 1)}-${two(day.getDate())}.jsonl`;
+    set("since", stamp(since));
+
+    function renderLines() {
+      const newest = records.at(-1).at;
+      $(".of-lines").replaceChildren(...records.slice(-5).map((record) => {
+        const li = element("li");
+        li.classList.toggle("now", record.at === newest);
+        li.classList.toggle("read", reading !== null && record.at > reading);
+        li.append(element("time", "", stamp(record.at)), element("span", "", `mem ${record.mem}%`));
+        return li;
+      }));
+    }
+    renderLines();
+
+    function log(text, bad = false) {
+      const list = $(".of-log");
+      const li = element("li", bad ? "bad" : "");
+      li.append(element("time", "", stamp(simNow() / 1000, true)), element("span", "", text));
+      list.append(li);
+      while (list.children.length > 3) list.firstElementChild.remove();
+    }
+
+    const on = (node, bad = false) => node.classList.add(bad ? "bad" : "on");
+    const off = (node) => node.classList.remove("on", "bad");
+
+    // ── 선: 상자 가장자리에서 가장자리로. 크기가 바뀌면 다시 긋는다
+    const wires = {};
+    const WIRE_NAMES = ["req", "res", "sshOut", "sshIn", "exec", "out", "data", "append"];
+    WIRE_NAMES.forEach((name) => {
+      const path = svg("path", { class: "of-wire" });
+      const head = svg("path", { class: "of-head-arrow" });
+      wiresSvg.append(path, head);
+      wires[name] = { path, head, busy: 0 };
+    });
+    function layout() {
+      const base = panel.getBoundingClientRect();
+      const box = (name) => {
+        const r = nodes[name].getBoundingClientRect();
+        return { l: r.left - base.left, r: r.right - base.left, t: r.top - base.top, b: r.bottom - base.top, w: r.width, h: r.height };
+      };
+      const fe = box("fe"), col = box("col"), rd = box("read"), gate = box("gate"), data = box("data"), collect = box("collect");
+      const g = 5;
+      const ends = {
+        req: [[fe.r + g, fe.t + 34], [col.l - g, fe.t + 34]],
+        res: [[col.l - g, fe.t + 50], [fe.r + g, fe.t + 50]],
+        sshOut: [[col.l + col.w * 0.7, col.b + g], [col.l + col.w * 0.7, gate.t - g]],
+        sshIn: [[col.l + col.w * 0.86, gate.t - g], [col.l + col.w * 0.86, col.b + g]],
+        exec: [[gate.l - g, rd.t + 34], [rd.r + g, rd.t + 34]],
+        out: [[rd.r + g, rd.t + 50], [gate.l - g, rd.t + 50]],
+        data: [[rd.l + rd.w * 0.5, data.t - g], [rd.l + rd.w * 0.5, rd.b + g]],
+        append: [[collect.l - g, collect.t + 34], [data.r + g, collect.t + 34]],
+      };
+      Object.entries(ends).forEach(([name, [[x1, y1], [x2, y2]]]) => {
+        wires[name].path.setAttribute("d", `M${x1.toFixed(1)} ${y1.toFixed(1)}L${x2.toFixed(1)} ${y2.toFixed(1)}`);
+        const dx = Math.sign(x2 - x1), dy = Math.sign(y2 - y1), s = 3.5;
+        const a = [x2 - dx * s * 1.6 - dy * s, y2 - dy * s * 1.6 - dx * s];
+        const b = [x2 - dx * s * 1.6 + dy * s, y2 - dy * s * 1.6 + dx * s];
+        wires[name].head.setAttribute("d", `M${x2} ${y2}L${a.join(" ")}L${b.join(" ")}Z`);
+      });
+    }
+    new ResizeObserver(layout).observe(panel);
+
+    // 선 위로 점 하나를 보낸다. tag는 점 옆에 붙는 글자 (SSH로 보내는 명령)
+    function packet(wire, ms, tag, bad) {
+      wire.busy++;
+      wire.path.classList.add(bad ? "bad" : "hot");
+      const dot = svg("g", { class: `of-packet${bad ? " bad" : ""}` });
+      dot.append(svg("circle", { r: 6, class: "halo" }), svg("circle", { r: 2.4 }));
+      if (tag) {
+        const label = svg("text", { x: -9, y: 3.5, "text-anchor": "end" });
+        label.textContent = tag;
+        dot.append(label);
+      }
+      const place = (k) => {
+        const point = wire.path.getPointAtLength(wire.path.getTotalLength() * ease(k));
+        dot.setAttribute("transform", `translate(${point.x.toFixed(1)} ${point.y.toFixed(1)})`);
+      };
+      place(0);
+      wiresSvg.append(dot);
+      return animate(ms, place).then(() => {
+        dot.remove();
+        if (--wire.busy === 0) wire.path.classList.remove("hot", "bad");
+      });
+    }
+    const send = (name, ms, { tag, bad = false, count = 1 } = {}) =>
+      Promise.all(Array.from({ length: count }, (_, i) => delay(i * 130).then(() => packet(wires[name], ms, tag, bad))));
+
+    // ── 서버: cron이 1분마다 collect.sh를 돌린다
+    async function collect(at) {
+      on(nodes.collect);
+      log("cron → collect.sh --save");
+      for (const span of panel.querySelectorAll(".of-src span")) {
+        span.classList.add("on");
+        await delay(170);
+        span.classList.remove("on");
+      }
+      await send("append", 600);
+      off(nodes.collect);
+      records.push({ at, mem: Math.round(walk()) });
+      if (records.length > 60) records.shift();
+      renderLines();
+      on(nodes.data);
+      log(`collect.sh → ${fields.file.textContent}에 한 줄 추가`);
+      await delay(600);
+      off(nodes.data);
+    }
+    async function cronLoop() {
+      for (;;) {
+        await delay((60000 - (simNow() % 60000)) / SPEED + 30);
+        await collect(Math.floor(simNow() / 60000) * 60);
+      }
+    }
+
+    // ── 내 컴퓨터: 화면을 열면 마지막 시각 뒤의 기록만 받아 온다
+    let busy = false;
+    async function run(task) {
+      if (busy) return;
+      busy = true;
+      buttons.forEach((button) => (button.disabled = true));
+      try { await task(); } finally {
+        busy = false;
+        buttons.forEach((button) => (button.disabled = false));
+      }
+    }
+    const read = () => run(async () => {
+      on(nodes.fe);
+      log("Observer FE 새로고침 → collector.ts");
+      await send("req", 450);
+      off(nodes.fe);
+      on(nodes.col);
+      log(`ssh -i collector.key observer@lightsail ${since}`);
+      await send("sshOut", 850, { tag: String(since) });
+      off(nodes.col);
+      on(nodes.gate);
+      set("cmd", String(since));
+      log('authorized_keys → command="read.sh"로 실행');
+      await delay(300);
+      await send("exec", 400);
+      off(nodes.gate);
+      on(nodes.read);
+      set("arg", String(since));
+      await delay(220);
+      set("check", "숫자 ✓");
+      reading = since;
+      renderLines();
+      const fresh = records.filter((record) => record.at > since);
+      const count = Math.min(fresh.length, 4);
+      if (count) await send("data", 420, { count });
+      set("out", fresh.length ? `${fresh.length}줄` : "없음");
+      log(fresh.length ? `read.sh → since 뒤 ${fresh.length}줄 출력` : "read.sh → 새 기록 없음");
+      if (count) await send("out", 400, { count });
+      off(nodes.read);
+      if (count) await send("sshIn", 800, { count });
+      on(nodes.col);
+      if (fresh.length) since = fresh.at(-1).at;
+      set("since", stamp(since));
+      set("got", `${fresh.length}줄`);
+      log(`collector.ts → ${fresh.length}줄 받음, since ${stamp(since)}`);
+      await send("res", 450);
+      off(nodes.col);
+      if (fresh.length) {
+        on(nodes.fe);
+        fresh.forEach((record) => seen.push(record.mem));
+        seen.splice(0, Math.max(0, seen.length - 16));
+        set("mem", `${fresh.at(-1).mem}%`);
+        set("asof", `${stamp(since)} 기준`);
+        $(".of-spark polyline").setAttribute("points", seen.map((v, i) => `${seen.length > 1 ? (i / (seen.length - 1)) * 100 : 100},${(20 - ((v - 40) / 45) * 20).toFixed(1)}`).join(" "));
+        log(`Observer FE → 메모리 ${fresh.at(-1).mem}%`);
+      }
+      await delay(900);
+      off(nodes.fe);
+      reading = null;
+      renderLines();
+    });
+
+    // 읽기 전용 키로 다른 명령을 보내 본다: authorized_keys가 read.sh로 바꾸고, read.sh는 숫자가 아니면 거절한다
+    let attackCount = 0;
+    const attack = () => run(async () => {
+      const command = ATTACKS[attackCount++ % ATTACKS.length];
+      on(nodes.col);
+      log(`ssh -i collector.key observer@lightsail "${command}"`, true);
+      await send("sshOut", 850, { tag: command, bad: true });
+      off(nodes.col);
+      on(nodes.gate);
+      set("cmd", command, true);
+      await delay(450);
+      log("authorized_keys → 보낸 명령 대신 read.sh 실행");
+      await send("exec", 400, { bad: true });
+      off(nodes.gate);
+      on(nodes.read, true);
+      set("arg", command, true);
+      await delay(250);
+      set("check", "거절", true);
+      set("out", "–");
+      log("read.sh: 시각(숫자)만 받습니다.", true);
+      await send("out", 400, { bad: true });
+      off(nodes.read);
+      await send("sshIn", 800, { bad: true });
+      on(nodes.col, true);
+      set("got", "거절됨", true);
+      log("collector.ts → 거절. 서버는 그대로");
+      await delay(1400);
+      off(nodes.col);
+    });
+
+    const buttons = [["새로고침", read], ["다른 명령 보내 보기", attack]].map(([name, action]) => {
+      const button = element("button", "", name);
+      button.type = "button";
+      button.addEventListener("click", action);
+      controls.append(button);
+      return button;
+    });
+    const pause = element("button", "", "멈춤");
+    pause.type = "button";
+    pause.setAttribute("aria-pressed", "false");
+    pause.addEventListener("click", () => {
+      paused = !paused;
+      pause.setAttribute("aria-pressed", String(paused));
+      setRunning();
+    });
+    controls.append(pause);
+
+    let started = false;
+    whenVisible(panel, (isVisible) => {
+      visible = isVisible;
+      setRunning();
+      if (isVisible && !started) {
+        started = true;
+        layout();
+        cronLoop();
+        delay(1800).then(async () => { for (;;) { await read(); await delay(2 * SIM_MINUTE); } });
+      }
+    });
+    return layout;
+  }
+
+  function observerStyle() {
+    const style = document.createElement("style");
+    style.textContent = `
+      .of { --of-ink: #e6e6e6; --of-dim: #858585; --of-line: #2a2a2a; --of-edge: #3a3a3a; --of-red: #ff3b2f;
+        position: relative; padding: 14px 12px 12px; text-align: left; text-indent: 0; color: var(--of-ink);
+        background: linear-gradient(#ffffff08 1px, transparent 1px) 0 0 / 100% 28px, linear-gradient(90deg, #ffffff08 1px, transparent 1px) 0 0 / 28px 100%, #070707;
+        border: 1px solid #222;
+        font: 10.5px/1.5 ui-monospace, "SF Mono", SFMono-Regular, Menlo, Consolas, "Apple SD Gothic Neo", "Noto Sans KR", monospace;
+        -webkit-font-smoothing: antialiased; }
+      .of b { font: 700 11px/1.2 "Helvetica Neue", Arial, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; letter-spacing: 0.03em; text-transform: uppercase; }
+      .of p, .of ol, .of dl { margin: 0; padding: 0; text-indent: 0; list-style: none; }
+      .of .of-head { display: flex; align-items: baseline; gap: 8px; margin-bottom: 12px; color: var(--of-dim); }
+      .of .of-clock { display: flex; align-items: baseline; gap: 6px; margin-left: auto; font-variant-numeric: tabular-nums; }
+      .of .of-clock i { width: 6px; height: 6px; background: var(--of-red); animation: of-blink 1s steps(1) infinite; }
+      .of .of-clock time { color: var(--of-ink); }
+      .of .of-clock em { font-style: normal; }
+      .of .of-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 22px 40px; align-items: start; }
+      .of .of-zone { grid-column: 1 / -1; display: flex; align-items: center; gap: 8px; margin-bottom: -12px; color: var(--of-dim); letter-spacing: 0.08em; }
+      .of .of-zone::after { content: ""; flex: 1; border-top: 1px dashed var(--of-line); }
+      .of .of-server { margin-top: 24px; }
+      .of .of-node { min-width: 0; padding: 7px 8px 8px; background: #0b0b0b; border: 1px solid var(--of-edge); transition: border-color 0.2s; }
+      .of .of-node.on { border-color: var(--of-ink); }
+      .of .of-node.bad { border-color: var(--of-red); }
+      .of .of-node header { display: grid; margin-bottom: 4px; }
+      .of .of-node header span { color: var(--of-dim); font-size: 9.5px; letter-spacing: 0.06em; }
+      .of .of-node header b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+      .of dl { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+      .of dt, .of dd { padding: 3px 0; border-top: 1px solid var(--of-line); }
+      .of dt { color: var(--of-dim); padding-right: 8px; }
+      .of dd { margin: 0; overflow: hidden; text-align: right; text-overflow: ellipsis; white-space: nowrap; }
+      .of .bad { color: var(--of-red); }
+      .of .of-big { display: flex; align-items: baseline; justify-content: space-between; padding-top: 2px; border-top: 1px solid var(--of-line); }
+      .of .of-big strong { font: 500 24px/1.15 "Helvetica Neue", Arial, sans-serif; letter-spacing: -0.02em; }
+      .of .of-big small, .of .of-note { color: var(--of-dim); font-size: 9.5px; }
+      .of .of-spark { display: block; width: 100%; height: 20px; margin: 4px 0 2px; overflow: visible; }
+      .of .of-spark polyline { fill: none; stroke: var(--of-ink); stroke-width: 1; vector-effect: non-scaling-stroke; }
+      .of .of-note { text-align: right; }
+      .of .of-lines li { display: flex; justify-content: space-between; gap: 6px; padding: 2px 0; border-top: 1px solid var(--of-line); color: #5f5f5f; transition: color 0.3s; }
+      .of .of-lines li.now time { color: var(--of-red); }
+      .of .of-lines li.read { color: var(--of-ink); }
+      .of .of-src { display: flex; flex-wrap: wrap; gap: 4px; padding-top: 5px; border-top: 1px solid var(--of-line); }
+      .of .of-src span { padding: 0 4px; border: 1px solid var(--of-line); color: var(--of-dim); transition: color 0.15s, border-color 0.15s; }
+      .of .of-src span.on { color: #0a0a0a; background: var(--of-ink); border-color: var(--of-ink); }
+      .of .of-cron { display: flex; align-items: center; gap: 6px; margin-top: 7px; color: var(--of-dim); }
+      .of .of-cron i { position: relative; flex: 1; height: 5px; background: repeating-linear-gradient(90deg, #262626 0 5px, transparent 5px 7px); }
+      .of .of-cron i::before { content: ""; position: absolute; inset: 0 auto 0 0; width: calc(var(--p, 0) * 100%); background: repeating-linear-gradient(90deg, var(--of-ink) 0 5px, transparent 5px 7px); }
+      .of .of-log { min-height: 4.6em; margin-top: 12px; padding-top: 7px; border-top: 1px solid var(--of-line); }
+      .of .of-log li { display: flex; gap: 8px; overflow: hidden; color: #5f5f5f; white-space: nowrap; }
+      .of .of-log li span { overflow: hidden; text-overflow: ellipsis; }
+      .of .of-log li:last-child { color: var(--of-ink); }
+      .of .of-log li.bad, .of .of-log li.bad:last-child { color: var(--of-red); }
+      .of .of-log time { flex: none; color: var(--of-dim); font-variant-numeric: tabular-nums; }
+      .of .of-wires { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; pointer-events: none; }
+      .of .of-wire { fill: none; stroke: #343434; stroke-width: 1; transition: stroke 0.2s; }
+      .of .of-wire.hot { stroke: #9a9a9a; }
+      .of .of-wire.bad { stroke: #7a2420; }
+      .of .of-head-arrow { fill: #5a5a5a; }
+      .of .of-packet circle { fill: #fff; }
+      .of .of-packet .halo { fill: rgba(255, 255, 255, 0.16); }
+      .of .of-packet text { fill: var(--of-ink); font: 10px ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+      .of .of-packet.bad circle, .of .of-packet.bad text { fill: var(--of-red); }
+      .of .of-packet.bad .halo { fill: rgba(255, 59, 47, 0.2); }
+      .demo-controls button:disabled { opacity: 0.4; cursor: default; }
+      @keyframes of-blink { 50% { opacity: 0.25; } }
+      @media (prefers-reduced-motion: reduce) { .of .of-clock i { animation: none; } }
+    `;
+    document.head.append(style);
   }
 })();

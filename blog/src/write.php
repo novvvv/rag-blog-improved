@@ -8,6 +8,8 @@
 //   GET  /write                           PUT    /api/posts/:id     고치기 / 임시저장 글 발행
 //   GET  /posts/:id/edit                  DELETE /api/posts/:id     지우기
 //   POST /posts/:id/delete                GET    /api/drafts        임시저장 글 목록
+//   POST /posts/:id/pin  (글 관리의 고정 / 고정 해제)
+//   POST /categories     (글 관리의 카테고리 설명 저장)
 //   GET  /manage                          POST   /api/uploads       사진 올리기 (multipart, file)
 
 function handle_write_routes(string $method, string $path): bool
@@ -76,11 +78,46 @@ function handle_write_routes(string $method, string $path): bool
         return true;
     }
 
+    // 글 관리의 '고정' / '고정 해제' (pin=1 / pin=0). 고정한 글은 메인의 Notice에 나온다
+    if ($method === 'POST' && preg_match('#^/posts/(\d+)/pin$#', $path, $match)) {
+        if (!csrf_ok()) {
+            http_response_code(403);
+            echo '보안 토큰이 맞지 않습니다. 새로고침 후 다시 시도해 주세요.';
+            return true;
+        }
+        try {
+            $pin = ($_POST['pin'] ?? '') === '1';
+            set_pinned((int) $match[1], $pin);
+            $_SESSION['flash'] = $pin ? '글을 고정했습니다. 메인의 Notice에 나옵니다.' : '고정을 풀었습니다.';
+        } catch (HttpError $error) {
+            $_SESSION['flash'] = $error->getMessage();
+        }
+        redirect(safe_back($_POST['back'] ?? '/manage'));
+        return true;
+    }
+
+    // 글 관리의 '카테고리 설명'. desc[카테고리][ko|ja] = 설명
+    if ($method === 'POST' && $path === '/categories') {
+        if (!csrf_ok()) {
+            http_response_code(403);
+            echo '보안 토큰이 맞지 않습니다. 새로고침 후 다시 시도해 주세요.';
+            return true;
+        }
+        try {
+            save_category_descriptions($_POST['desc'] ?? null);
+            $_SESSION['flash'] = '카테고리 설명을 저장했습니다.';
+        } catch (HttpError $error) {
+            $_SESSION['flash'] = $error->getMessage();
+        }
+        redirect('/manage#categories');
+        return true;
+    }
+
     if ($method === 'GET' && $path === '/manage') {
         require_admin_page();
         $flash = $_SESSION['flash'] ?? null;
         unset($_SESSION['flash']);
-        render_studio('manage', ['posts' => managed_posts(), 'flash' => $flash], '글 관리');
+        render_studio('manage', ['posts' => managed_posts(), 'flash' => $flash, 'descriptions' => category_descriptions()], '글 관리');
         return true;
     }
 

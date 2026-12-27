@@ -1,6 +1,8 @@
 <?php /* 글 관리: 임시저장 글은 맨 위에 따로, 나머지는 최근 고친 순서의 목록.
    위쪽 숫자 요약 + 상태 필터(전체·발행·임시저장·비공개) + 제목 검색. 필터와 검색은 이 화면 안에서만 거른다 (아래 스크립트)
-   한 줄: 날짜 | 제목 + 작은 정보(카테고리 · 공개 범위 · 사진 · 고친 날) | 할 일(수정 · 보기 · 삭제, 마우스를 올리면 보임) */
+   한 줄: 날짜 | 제목 + 작은 정보(고정 · 카테고리 · 공개 범위 · 사진 · 고친 날) | 할 일(고정 · 수정 · 보기 · 삭제, 마우스를 올리면 보임)
+   고정: 전체 공개로 발행한 글만. 고정한 글은 메인의 Notice 단 맨 위에 나온다 (src/views/minimal/index.php)
+   맨 아래 '카테고리 설명': 카테고리마다 한국어·일본어 한 줄. 그 카테고리 목록 화면의 제목 아래에 나온다 */
 $drafts = array_values(array_filter($posts, fn($p) => $p['status'] === 'draft'));
 $published = array_values(array_filter($posts, fn($p) => $p['status'] !== 'draft'));
 $privateCount = count(array_filter($published, fn($p) => $p['visibility'] === 'private'));
@@ -13,6 +15,7 @@ $row = function (array $item): void { ?>
       <?php $title = $item['title'] !== '' ? $item['title'] : '제목 없음'; ?>
       <a class="m-title" href="<?= $kind === 'draft' ? '/posts/' . (int) $item['id'] . '/edit' : h(post_url($item)) ?>"><?= h($title) ?></a>
       <p class="m-meta">
+        <?php if ($item['pinned_at'] && $kind === 'published'): ?><span class="m-tag m-tag-pinned">고정</span><?php endif ?>
         <?php if ($kind === 'draft'): ?><span class="m-tag m-tag-draft">임시저장</span><?php elseif ($kind === 'private'): ?><span class="m-tag m-tag-private">비공개</span><?php endif ?>
         <?php if ($item['lang'] === 'ja'): ?><span lang="ja">日本語</span><?php endif ?>
         <span><?= h(category_name($item['page'])) ?></span>
@@ -21,6 +24,12 @@ $row = function (array $item): void { ?>
       </p>
     </div>
     <div class="m-actions">
+      <?php if ($kind === 'published'): ?>
+        <form method="post" action="/posts/<?= (int) $item['id'] ?>/pin">
+          <?= csrf_field() ?><input type="hidden" name="back" value="/manage"><input type="hidden" name="pin" value="<?= $item['pinned_at'] ? '0' : '1' ?>">
+          <button type="submit" class="m-pin" title="<?= $item['pinned_at'] ? '메인의 Notice에서 내립니다' : '메인의 Notice 맨 위에 올립니다' ?>"><?= $item['pinned_at'] ? '고정 해제' : '고정' ?></button>
+        </form>
+      <?php endif ?>
       <a href="/posts/<?= (int) $item['id'] ?>/edit">수정</a>
       <?php if ($kind !== 'draft'): ?><a href="<?= h(post_url($item)) ?>">보기</a><?php endif ?>
       <form method="post" action="/posts/<?= (int) $item['id'] ?>/delete" onsubmit="return confirm('이 글을 지울까요? 되돌릴 수 없습니다.')">
@@ -61,6 +70,25 @@ $row = function (array $item): void { ?>
     <ol class="m-list"><?php foreach ($published as $item) $row($item) ?></ol>
   </section>
   <p class="empty" <?= $posts ? 'hidden' : '' ?>><?= $posts ? '맞는 글이 없습니다.' : '아직 글이 없습니다.' ?></p>
+
+  <section class="m-cats" id="categories">
+    <h2>카테고리 설명</h2>
+    <p class="m-cats-note">카테고리 목록 화면의 제목 아래에 나옵니다. 비워 두면 나오지 않아요. 일본어판에는 日本語 칸이 나옵니다.</p>
+    <form method="post" action="/categories">
+      <?= csrf_field() ?>
+      <ol class="m-cats-list">
+        <?php foreach (CATEGORY_NAMES as $page => $_): ?>
+          <li class="<?= isset(CATEGORY_PARENTS[$page]) ? 'm-cats-child' : '' ?>">
+            <span class="m-cats-name"><?= h(category_name($page)) ?></span>
+            <?php foreach (LANGS as $code => $label): ?>
+              <input type="text" name="desc[<?= h($page) ?>][<?= $code ?>]" value="<?= h($descriptions[$page][$code] ?? '') ?>" maxlength="<?= MAX_CATEGORY_DESCRIPTION ?>" placeholder="<?= $code === 'ko' ? '한국어 설명' : '日本語の説明' ?>" aria-label="<?= h(category_name($page)) ?> <?= h($label) ?> 설명"<?= $code === 'ja' ? ' lang="ja"' : '' ?>>
+            <?php endforeach ?>
+          </li>
+        <?php endforeach ?>
+      </ol>
+      <button type="submit" class="primary-btn">설명 저장</button>
+    </form>
+  </section>
 </main>
 <script>
   // 상태 필터와 제목 검색: 서버에 다시 묻지 않고 이 화면의 줄만 숨긴다. 빈 묶음은 제목까지 숨긴다

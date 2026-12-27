@@ -26,7 +26,7 @@ blog/tests/api_test.sh                     # 글쓰기 API 통합 시험 (따로
 | 임시저장 | 버튼 · Ctrl+S · 30초마다 자동, 임시저장 글 목록에서 이어 쓰기·지우기 | 위 막대 |
 | 발행 설정 | 카테고리 · 공개 설정(전체 공개/비공개) · 태그(10개까지) | 발행 창 |
 | 글 수정 · 삭제 | 글 화면 아래 수정/삭제(운영진만), 수정 발행 | `/posts/:id/edit` |
-| 글 관리 | 발행·임시저장·비공개 글을 한 표에서 | `/manage` |
+| 글 관리 | 발행·임시저장·비공개 글을 한 표에서. '고정'한 글은 메인의 Notice 맨 위에 | `/manage` |
 | 태그 모아 보기 | `#태그` 를 누르면 그 태그의 글 목록 | `/?tag=` |
 
 글쓰기는 **운영진 로그인**(비밀번호 하나) 뒤에만 쓸 수 있습니다. 방문객에게는 '발행 + 전체 공개' 글만 보입니다.
@@ -68,13 +68,14 @@ erDiagram
         INTEGER id PK
         TEXT title "100자까지"
         TEXT body "제한된 마크다운, 5만 자까지"
-        TEXT page "카테고리: notice · study · infra · cs · backend · cs_infra · project · observer · troubleshooting · algorithm · research (+ 데모용 비공개 user_data · cartel)"
+        TEXT page "카테고리: notice · study · infra · cs · backend · cs_infra · project · observer · ai · troubleshooting · algorithm · research (+ 데모용 비공개 user_data · cartel)"
         TEXT lang "ko | ja (CHECK)"
         TEXT status "published | draft (CHECK)"
         TEXT visibility "public | private (CHECK)"
         TEXT created_at "작성일 = 발행 시각"
         TEXT updated_at "마지막으로 고친 시각"
         TEXT slug UK "글 주소 /posts/제목 (발행할 때 정함)"
+        TEXT pinned_at "글 관리에서 고정한 시각 (메인 Notice)"
     }
     tags {
         INTEGER id PK
@@ -94,6 +95,12 @@ erDiagram
         INTEGER height
         TEXT created_at
     }
+    category_descriptions {
+        TEXT page PK "카테고리"
+        TEXT lang PK "ko · ja"
+        TEXT body "한 줄, 200자까지"
+        TEXT updated_at
+    }
 ```
 
 ### 표와 열
@@ -109,6 +116,7 @@ erDiagram
 | | `visibility` | TEXT NOT NULL DEFAULT 'public', CHECK | `public` 전체 공개 / `private` 운영진만 |
 | | `created_at` | TEXT NOT NULL | 작성일. 임시저장 글은 발행하는 순간으로 바뀜 |
 | | `updated_at` | TEXT | 마지막 저장 시각 (글쓰기 전에 만든 더미 글은 NULL) |
+| | `pinned_at` | TEXT | 글 관리에서 '고정'한 시각. 고정한 글은 카테고리와 상관없이 메인의 Notice 단 맨 위에 나옴 (최근 고정한 것부터). 고정 안 하면 NULL |
 | | `slug` | TEXT UNIQUE (NULL 허용) | 글 주소 `/posts/:slug`. 처음 발행할 때 제목으로 만든다 (영어는 소문자, 글자·숫자 말고는 `-`, 겹치면 `-2`). 제목을 고쳐도 그대로. 임시저장 글은 NULL |
 | `tags` | `id`, `name` | `name` UNIQUE COLLATE NOCASE | 태그. `#`·쉼표 없이 20자까지 |
 | `post_tags` | `post_id`, `tag_id` | 복합 PK, 둘 다 FK | 글과 태그의 연결 |
@@ -181,6 +189,8 @@ erDiagram
 | GET | `/write` | ✓ | 새 글 편집기 |
 | GET | `/posts/:id/edit` | ✓ | 글 수정 편집기 |
 | POST | `/posts/:id/delete` | ✓ | 글 삭제 폼 (`csrf`, `back`) |
+| POST | `/posts/:id/pin` | ✓ | 글 관리의 고정 / 고정 해제 (`csrf`, `pin=1\|0`, `back`). 전체 공개로 발행한 글만 |
+| POST | `/categories` | ✓ | 글 관리의 카테고리 설명 저장 (`csrf`, `desc[카테고리][ko\|ja]`). 빈칸은 지움. 카테고리 목록 화면의 제목 아래에 나온다 |
 | GET | `/manage` | ✓ | 글 관리 |
 | GET | **`/api/posts/:id`** | ✓ | 글 하나 (편집용) |
 | POST | **`/api/posts`** | ✓ | 새 글 (발행 또는 임시저장) |

@@ -111,10 +111,14 @@ article[lang="ja"] { font-family: var(--serif); }
 .post-title { font-family: var(--serif); font-size: clamp(24px, 4.4vw, 32px); line-height: 1.4; letter-spacing: -0.01em; text-transform: none; }
 .intro { max-width: 300px; margin: 0 auto; color: var(--soft); text-align: center; }
 .intro a { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
+.shortcut { margin: 18px 0 0; font-size: 12.5px; letter-spacing: 0.04em; text-align: center; } /* 메인 한 줄 소개 아래 AI Workflow 바로 가기 */
+.shortcut a { font-weight: 600; color: var(--soft); transition: color 0.2s; }
+.shortcut a:hover { color: var(--ink); text-decoration: none; }
 /* 카테고리 · 전체 글 · 달 · 태그 목록의 제목: 메인의 Notice · Recent 제목처럼 작게 */
 .list-head { margin-top: 56px; text-align: center; }
-.list-head h1 { margin: 0; font-family: var(--display); font-size: 13px; font-weight: 500; line-height: 1.75; letter-spacing: 0.16em; text-transform: uppercase; }
-.list-head p { margin: 2px 0 0; font-size: 11.5px; color: var(--muted); }
+.list-head h1 { margin: 0; font-family: var(--display); font-size: 21px; font-weight: 500; line-height: 1.5; letter-spacing: 0.14em; text-transform: uppercase; }
+.list-head p { margin: 6px 0 0; font-size: 11.5px; color: var(--muted); }
+.list-head .list-desc { max-width: 420px; margin: 10px auto 14px; font-size: 13px; line-height: 1.75; color: var(--soft); text-wrap: balance; }
 .list-head a:hover { color: var(--ink); }
 .list-empty { margin-top: 40px; font-size: 12px; color: var(--muted); text-align: center; }
 
@@ -140,7 +144,8 @@ article[lang="ja"] { font-family: var(--serif); }
 .tree ol { padding-left: 12px; }
 .tree a { display: inline-block; font-size: 12.5px; letter-spacing: 0.04em; color: var(--muted); transition: color 0.2s; } /* 위 메뉴와 같은 글씨. inline-block이라야 떠오르는 움직임이 먹는다 */
 .tree ol a { font-size: 11.5px; }
-.tree a span { font-size: 0.9em; color: var(--muted); } /* 글 수: 지금 보는 카테고리여도 숫자는 회색 그대로 */
+.tree a span { font-size: 0.9em; color: var(--muted); }
+.cat-icon { display: inline-block; width: 1em; height: 1em; margin-right: 0.3em; vertical-align: -0.14em; } /* 카테고리 이름 앞 그림 (app.php의 CATEGORY_ICONS) */ /* 글 수: 지금 보는 카테고리여도 숫자는 회색 그대로 */
 .tree a:hover, .tree a[aria-current="page"] { color: var(--ink); text-decoration: none; }
 .index.open .tree a { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(0.04s + var(--i) * 0.025s); }
 @keyframes rise { from { opacity: 0; transform: translateY(-3px); } }

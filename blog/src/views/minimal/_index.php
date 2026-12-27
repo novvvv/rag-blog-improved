@@ -9,8 +9,8 @@ foreach (CATEGORY_PARENTS as $child => $parent) {
 }
 $total = array_sum(array_diff_key($counts, CATEGORY_PARENTS)); // 상위끼리만 더해야 하위 글이 두 번 세지지 않는다
 $order = 0; // 열릴 때 위에서부터 차례로 나타나게 (--i)
-$link = function (string $href, string $name, int $count, bool $current) use (&$order): void { ?>
-  <a href="<?= h($href) ?>" style="--i: <?= $order++ ?>"<?= $current ? ' aria-current="page"' : '' ?>><?= h($name) ?> <span>(<?= $count ?>)</span></a>
+$link = function (string $href, string $label, int $count, bool $current) use (&$order): void { /* $label은 HTML (category_label) */ ?>
+  <a href="<?= h($href) ?>" style="--i: <?= $order++ ?>"<?= $current ? ' aria-current="page"' : '' ?>><?= $label ?> <span>(<?= $count ?>)</span></a>
 <?php };
 ?>
 <button id="open-index" class="index-open" type="button" aria-expanded="false" aria-controls="index" aria-label="Categories" title="Categories"><i aria-hidden="true"></i></button>
@@ -19,10 +19,10 @@ $link = function (string $href, string $name, int $count, bool $current) use (&$
     <li><?php $link('/posts', 'All', $total, $here === 'all') ?></li>
     <?php foreach (CATEGORY_NAMES as $page => $name): if (isset(CATEGORY_PARENTS[$page])) continue ?>
       <li>
-        <?php $link("/?category=$page", $name, $counts[$page], $here === $page) ?>
+        <?php $link("/?category=$page", category_label($page), $counts[$page], $here === $page) ?>
         <?php if ($children = array_keys(CATEGORY_PARENTS, $page, true)): ?>
           <ol>
-            <?php foreach ($children as $child): ?><li><?php $link("/?category=$child", CATEGORY_NAMES[$child], $counts[$child], $here === $child) ?></li><?php endforeach ?>
+            <?php foreach ($children as $child): ?><li><?php $link("/?category=$child", h(CATEGORY_NAMES[$child]), $counts[$child], $here === $child) ?></li><?php endforeach ?>
           </ol>
         <?php endif ?>
       </li>

@@ -2,7 +2,7 @@
 <article<?= $post['lang'] !== lang() ? ' lang="' . h($post['lang']) . '"' : '' /* 다른 언어판의 글을 주소로 바로 연 경우 */ ?>>
   <h1 class="title post-title"><?= h($post['title']) ?></h1>
   <p class="intro">
-    <a href="/?category=<?= $post['page'] ?>"><?= h(category_name($post['page'])) ?></a><br>
+    <a href="/?category=<?= $post['page'] ?>"><?= category_label($post['page']) ?></a><br>
     <?= format_date($post['created_at']) ?> · doil
   </p>
   <div class="prose single"><?= render_body($post['body']) ?></div>

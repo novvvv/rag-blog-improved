@@ -10,6 +10,7 @@ const MAX_BODY = 50000;       // 글자 (마크다운 기준)
 const MAX_TAGS = 10;
 const MAX_TAG_LENGTH = 20;
 const MAX_UPLOAD_BYTES = 10 * 1024 * 1024;
+const MAX_CATEGORY_DESCRIPTION = 200; // 카테고리 설명 글자 수
 const MAX_UPLOAD_PIXELS = 40_000_000;
 const MAX_IMAGE_WIDTH = 2000; // 더 크면 줄여서 저장
 const UPLOAD_TYPES = ['image/jpeg' => 'jpg', 'image/png' => 'png', 'image/gif' => 'gif', 'image/webp' => 'webp'];
@@ -36,6 +37,7 @@ function migrate(PDO $pdo): void
         'updated_at' => 'ALTER TABLE posts ADD COLUMN updated_at TEXT',
         'lang' => "ALTER TABLE posts ADD COLUMN lang TEXT NOT NULL DEFAULT 'ko' CHECK (lang IN ('ko', 'ja'))", // 글의 언어: 한국어판·일본어판 목록이 따로 (기존 글은 한국어)
         'slug' => 'ALTER TABLE posts ADD COLUMN slug TEXT', // 글 주소 /posts/제목. 발행할 때 정한다 (임시저장 글은 NULL)
+        'pinned_at' => 'ALTER TABLE posts ADD COLUMN pinned_at TEXT', // 글 관리에서 '고정'한 시각. 고정한 글은 메인의 Notice에 나온다 (아니면 NULL)
     ];
     foreach ($add as $column => $sql) {
         if (!in_array($column, $columns, true)) {
@@ -66,6 +68,14 @@ function migrate(PDO $pdo): void
         height INTEGER NOT NULL,
         created_at TEXT NOT NULL
     )');
+    // 카테고리 설명: 글 관리에서 적고, 그 카테고리 목록 화면의 제목 아래에 나온다. 한국어판·일본어판 따로 (빈칸이면 줄이 없다)
+    $pdo->exec("CREATE TABLE IF NOT EXISTS category_descriptions (
+        page TEXT NOT NULL,
+        lang TEXT NOT NULL CHECK (lang IN ('ko', 'ja')),
+        body TEXT NOT NULL,
+        updated_at TEXT NOT NULL,
+        PRIMARY KEY (page, lang)
+    )");
     $pdo->exec('CREATE INDEX IF NOT EXISTS posts_listing ON posts (status, visibility, page, created_at)');
     $pdo->exec('CREATE INDEX IF NOT EXISTS post_tags_by_tag ON post_tags (tag_id)');
     $pdo->exec('CREATE INDEX IF NOT EXISTS uploads_by_post ON uploads (post_id)');
@@ -297,6 +307,44 @@ function save_post(?int $id, array $data): int
         schedule_rag_sync();
     }
     return $id;
+}
+
+// 글 관리의 '고정' / '고정 해제'. 고정한 글은 카테고리와 상관없이 메인의 Notice 단 맨 위에 나온다 (발행한 글만)
+function set_pinned(int $id, bool $pinned): void
+{
+    $post = editable_post($id);
+    if ($post === null || $post['status'] !== 'published') {
+        throw new HttpError(404, '발행한 글만 고정할 수 있습니다');
+    }
+    db()->prepare('UPDATE posts SET pinned_at = ? WHERE id = ?')->execute([$pinned ? now() : null, $id]);
+}
+
+// 글 관리의 '카테고리 설명' 폼: $input[카테고리][언어] = 설명. 빈칸은 지운다. 모르는 카테고리·언어는 무시한다
+function save_category_descriptions(mixed $input): void
+{
+    if (!is_array($input)) {
+        throw new HttpError(400, '카테고리 설명을 읽지 못했습니다');
+    }
+    $pdo = db();
+    $save = $pdo->prepare('INSERT INTO category_descriptions (page, lang, body, updated_at) VALUES (?, ?, ?, ?)
+        ON CONFLICT (page, lang) DO UPDATE SET body = excluded.body, updated_at = excluded.updated_at WHERE body != excluded.body');
+    $remove = $pdo->prepare('DELETE FROM category_descriptions WHERE page = ? AND lang = ?');
+    $pdo->beginTransaction();
+    foreach (CATEGORY_NAMES as $page => $_) {
+        foreach (LANGS as $lang => $_) {
+            $text = $input[$page][$lang] ?? null;
+            if (!is_string($text)) {
+                continue;
+            }
+            $text = trim(preg_replace('/\s+/u', ' ', $text)); // 한 줄로
+            if (mb_strlen($text) > MAX_CATEGORY_DESCRIPTION) {
+                $pdo->rollBack();
+                throw new HttpError(400, category_name($page) . ' 설명은 ' . MAX_CATEGORY_DESCRIPTION . '자까지 쓸 수 있습니다');
+            }
+            $text === '' ? $remove->execute([$page, $lang]) : $save->execute([$page, $lang, $text, now()]);
+        }
+    }
+    $pdo->commit();
 }
 
 function delete_post(int $id): void

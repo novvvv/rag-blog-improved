@@ -32,6 +32,7 @@ const CODE_LANGS = [
 const DEMOS = [
     'linear-vs-logistic' => '선형 회귀와 로지스틱 회귀 비교',
     'sigmoid' => '시그모이드 함수',
+    'observer-flow' => 'Observer가 서버 기록을 읽어 오는 흐름',
 ];
 
 // "::: 이름" 줄이면 그림 이름, 아니면 null
