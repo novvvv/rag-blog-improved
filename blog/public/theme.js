@@ -96,3 +96,40 @@ document.querySelectorAll(".prose pre.code").forEach((pre) => {
   });
   pre.after(button);
 });
+
+// 글 좋아요 (src/likes.php): 누르면 바로 하트를 채우고 수를 바꾼 뒤 서버에 보낸다. 실패하면 되돌린다
+document.querySelectorAll("button.like[data-post]").forEach((button) => {
+  const count = button.querySelector(".like-count");
+  let busy = false;
+  const show = (liked, n) => {
+    button.classList.toggle("liked", liked);
+    button.setAttribute("aria-pressed", String(liked));
+    count.textContent = String(n);
+  };
+  button.addEventListener("click", async () => {
+    if (busy) return;
+    busy = true;
+    const before = { liked: button.classList.contains("liked"), n: Number(count.textContent) };
+    const liked = !before.liked;
+    show(liked, Math.max(0, before.n + (liked ? 1 : -1)));
+    if (liked) {
+      button.classList.remove("pop");
+      void button.offsetWidth; // 다시 누를 때도 튀는 움직임이 처음부터
+      button.classList.add("pop");
+    }
+    try {
+      const response = await fetch(`/posts/${button.dataset.post}/like`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ liked }),
+      });
+      if (!response.ok) throw new Error(String(response.status));
+      const result = await response.json();
+      show(result.liked, result.count);
+    } catch {
+      show(before.liked, before.n);
+    } finally {
+      busy = false;
+    }
+  });
+});

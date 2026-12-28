@@ -9,6 +9,7 @@ require __DIR__ . '/markdown.php'; // 글 본문 형식 (제한된 마크다운 
 require __DIR__ . '/auth.php';     // 운영진 로그인, CSRF
 require __DIR__ . '/posts.php';    // 글쓰기: 표, 저장·삭제, 태그, 사진, 챗봇 인덱스
 require __DIR__ . '/write.php';
+require __DIR__ . '/likes.php';    // 글 좋아요
 require __DIR__ . '/i18n.php';     // 한국어 ↔ 일본어 화면 글자 (미니멀 디자인)
 require __DIR__ . '/about.php';    // 메인의 논문·수상 목록    // 글쓰기 화면과 API의 주소
 

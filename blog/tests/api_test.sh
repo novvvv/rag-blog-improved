@@ -149,12 +149,42 @@ check "한국어판에서 주소로 바로 열면 보임" 200 "$(status -L "$B/p
 check "그 글은 일본어로 표시" yes "$(contains '<article lang="ja"')"
 check "API로 삭제 → 204" 204 "$(api DELETE "/api/posts/$JA")"
 
+echo "좋아요"
+like() { # like <글 번호> <JSON> [쿠키 파일]  이 사이트 화면에서 누른 것처럼 (Origin)
+  local jar=${3:-$TMP/like0}
+  status -b "$jar" -c "$jar" -X POST "$B/posts/$1/like" -H "Origin: $B" -H 'Content-Type: application/json' --data "$2"
+}
+status "$B$URL" >/dev/null
+check "글 화면에 하트" yes "$(contains 'class="like" data-post="'"$DRAFT"'"')"
+check "처음엔 0" yes "$(contains 'like-count">0<')"
+check "Origin 없이 → 403" 403 "$(status -X POST "$B/posts/$DRAFT/like" -H 'Content-Type: application/json' --data '{"liked":true}')"
+check "다른 사이트에서 → 403" 403 "$(status -X POST "$B/posts/$DRAFT/like" -H 'Origin: https://evil.example' -H 'Content-Type: application/json' --data '{"liked":true}')"
+check "폼으로 보내면 → 415" 415 "$(status -X POST "$B/posts/$DRAFT/like" -H "Origin: $B" -d 'liked=true')"
+check "liked 없이 → 400" 400 "$(like "$DRAFT" '{"liked":"yes"}')"
+check "누르기 → 200" 200 "$(like "$DRAFT" '{"liked":true}' "$TMP/like1")"
+check "수 1" 1 "$(json "d['count']")"
+check "쿠키를 받음" yes "$(grep -q liker "$TMP/like1" && echo yes || echo no)"
+check "한 번 더 눌러도 1" 1 "$(like "$DRAFT" '{"liked":true}' "$TMP/like1" >/dev/null; json "d['count']")"
+check "누른 브라우저는 채워진 하트" yes "$(status -b "$TMP/like1" "$B$URL" >/dev/null; contains 'class="like liked"')"
+check "다른 방문객은 빈 하트, 수 1" yes "$(status "$B$URL" >/dev/null; contains 'aria-pressed="false" aria-label="좋아요">')"
+check "다른 브라우저가 누르면 2" 2 "$(like "$DRAFT" '{"liked":true}' "$TMP/like2" >/dev/null; json "d['count']")"
+check "취소 → 1" 1 "$(like "$DRAFT" '{"liked":false}' "$TMP/like1" >/dev/null; json "d['count']")"
+check "취소한 상태" False "$(json "d['liked']")"
+check "쿠키 없이 취소해도 그대로" 1 "$(like "$DRAFT" '{"liked":false}' "$TMP/like9" >/dev/null; json "d['count']")"
+for n in 3 4 5 6; do like "$DRAFT" '{"liked":true}' "$TMP/like$n" >/dev/null; done
+check "같은 IP는 한 글에 5번까지" 5 "$(json "d['count']")"
+check "6번째 → 429" 429 "$(like "$DRAFT" '{"liked":true}' "$TMP/like7")"
+check "비공개 글 → 404" 404 "$(like "$PRIVATE" '{"liked":true}' "$TMP/like1")"
+check "없는 글 → 404" 404 "$(like 999999 '{"liked":true}' "$TMP/like1")"
+check "비공개 글 화면에는 하트 없음" no "$(status -L -b "$JAR" "$B/posts/$PRIVATE" >/dev/null; contains 'class="like')"
+
 echo "삭제"
 check "CSRF 없이 삭제 폼 → 403" 403 "$(status -b "$JAR" -X POST "$B/posts/$PRIVATE/delete")"
 check "API로 삭제 → 204" 204 "$(api DELETE "/api/posts/$DRAFT")"
 check "지운 글 404" 404 "$(status "$B/posts/$DRAFT")"
 check "지운 글의 제목 주소도 404" 404 "$(status "$B$URL")"
 check "글의 사진도 지워짐" 404 "$(status "$B$PHOTO")"
+check "글의 좋아요도 지워짐" 0 "$(python3 -c "import sqlite3; print(sqlite3.connect('$BLOG_DB').execute('SELECT COUNT(*) FROM post_likes WHERE post_id = $DRAFT').fetchone()[0])")"
 check "폼으로 삭제 → 303" 303 "$(status -b "$JAR" -d "csrf=$CSRF" "$B/posts/$PRIVATE/delete")"
 
 echo "로그아웃"

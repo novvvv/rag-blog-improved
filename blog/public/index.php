@@ -49,6 +49,21 @@ if ($method === 'GET' && $path === '/') {
         render('show', ['post' => $post, 'others' => other_posts($post), 'adjacent' => adjacent_posts($post)], 'posts', $post['title']);
     }
 
+// POST /posts/:id/like  좋아요 누르기·취소 (src/likes.php). 요청 { "liked": true } → { "liked": true, "count": 3 }
+} elseif ($method === 'POST' && preg_match('#^/posts/(\d+)/like$#', $path, $match)) {
+    try {
+        if (!same_origin()) {
+            throw new HttpError(403, '이 사이트에서만 누를 수 있습니다');
+        }
+        $body = json_body();
+        if (!is_array($body) || !is_bool($body['liked'] ?? null)) {
+            throw new HttpError(400, 'liked(true/false)가 필요합니다');
+        }
+        json_response(set_like((int) $match[1], $body['liked']));
+    } catch (HttpError $error) {
+        json_response(['error' => $error->getMessage()], $error->status);
+    }
+
 // GET /about  소개글·논문·수상 (미니멀 디자인에만 있는 화면. 다른 디자인은 메뉴에 없고 주소로 와도 404)
 } elseif ($method === 'GET' && $path === '/about') {
     if (is_file(__DIR__ . '/../src/views/' . design() . '/about.php')) {
