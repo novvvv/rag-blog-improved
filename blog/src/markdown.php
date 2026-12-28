@@ -11,6 +11,8 @@
 //   - 글머리 목록 / 1. 번호 목록    \*  처럼 앞에 \ 를 붙이면 기호를 글자로 쓴다 (\{ \} 도)
 //   ---  구분선
 //   ![설명](/uploads/32자리16진수.jpg)  이 블로그에 올린 사진만
+//   ![설명](/uploads/….jpg){60%}       사진 폭 (본문 폭의 60%, 가운데). 편집기에서 사진 양옆 손잡이를 끌어 정한다
+//   ![](/uploads/….jpg){40%} ![](/uploads/….png){60%}   한 줄에 사진 2~3장 = 나란히 (폭은 그 줄 안의 몫. 없으면 똑같이)
 //   ::: sigmoid  움직이는 그림 (아래 DEMOS에 있는 이름만, public/demos.js가 그린다)
 //   | 머리 | 머리 |   표: | 로 칸을 나눈 줄들. 둘째 줄은 | --- | --- | (첫 줄이 머리칸). 칸 안의 | 는 \| 로 쓴다
 //   | --- | --- |       칸 안에는 문장 안 꾸밈만 (굵게, 링크, 수식 …). 줄 맨 앞의 \| 는 표가 아니라 글자
@@ -23,6 +25,8 @@
 //   빈 줄 = 문단 나눔, 문단 안의 줄바꿈 = <br>
 
 const UPLOAD_PATH_PATTERN = '#^/uploads/[0-9a-f]{32}\.(?:jpg|png|gif|webp)$#';
+const PHOTO_TOKEN = '!\[([^\]\n]*)\]\(([^)\s]+)\)(?:\{(\d{1,3})%\})?'; // 사진 하나: ![설명](주소){폭%}
+const PHOTO_ROW_MAX = 3;                                                     // 한 줄에 나란히 놓는 사진은 3장까지
 const DEMO_LINE_PATTERN = '/^::: *([a-z0-9-]+)$/';
 const CODE_FENCE_PATTERN = '/^(`{3,})([A-Za-z0-9_+#.-]{0,20}) *$/'; // 코드 블록을 여는 줄: ``` + 언어 이름(없어도 됨)
 // 편집기 코드 칸에서 고를 수 있는 언어 (키는 ```java 처럼 저장되고, 글 화면에서 highlight.js가 그 언어로 색칠한다: public/code.js)
@@ -212,9 +216,9 @@ function render_body(string $text, int $depth = 0): string
         } elseif (trim($line) === '---') {
             $flushAll();
             $html .= "<hr>\n";
-        } elseif (preg_match('/^!\[([^\]\n]*)\]\(([^)\s]+)\)$/', trim($line), $m) && preg_match(UPLOAD_PATH_PATTERN, $m[2])) {
+        } elseif (($photos = photo_line($line)) !== null) {
             $flushAll();
-            $html .= '<figure><img src="' . h($m[2]) . '" alt="' . h($m[1]) . '" loading="lazy"></figure>' . "\n";
+            $html .= photos_html($photos);
         } elseif (($demo = demo_name($line)) !== null) {
             $flushAll();
             $html .= '<figure class="demo" data-demo="' . h($demo) . '"><figcaption>' . h(DEMOS[$demo]) . '</figcaption></figure>' . "\n";
@@ -331,7 +335,7 @@ function plain_text(string $text): string
             $fence = $m[1];
             continue;
         }
-        if (preg_match('/^!\[[^\]]*\]\([^)]*\)$/', trim($line)) || trim($line) === '---' || trim($line) === FOLD_CLOSE || demo_name($line) !== null) {
+        if (preg_match('/^!\[[^\]]*\]\([^)]*\)(?:\{\d{1,3}%\})?(?: +!\[[^\]]*\]\([^)]*\)(?:\{\d{1,3}%\})?)*$/', trim($line)) || trim($line) === '---' || trim($line) === FOLD_CLOSE || demo_name($line) !== null) {
             continue; // 사진, 구분선, 접은글 닫는 줄, 움직이는 그림
         }
         if (preg_match(FOLD_OPEN_PATTERN, $line, $m)) {
@@ -363,6 +367,48 @@ function plain_text(string $text): string
 // 본문에 쓰인 업로드 사진 경로 목록 (글을 저장할 때 uploads 표에 어느 글의 사진인지 적는다)
 function body_upload_paths(string $text): array
 {
-    preg_match_all('/^!\[[^\]\n]*\]\((\/uploads\/[0-9a-f]{32}\.(?:jpg|png|gif|webp))\)$/m', $text, $m);
-    return array_values(array_unique($m[1]));
+    $paths = [];
+    foreach (explode("\n", $text) as $line) {
+        foreach (photo_line($line) ?? [] as $photo) {
+            $paths[] = $photo['src'];
+        }
+    }
+    return array_values(array_unique($paths));
+}
+
+// 사진 줄이면 사진들 [['alt', 'src', 'width' (폭 % 또는 null)], …], 아니면 null.
+// 한 줄에 PHOTO_ROW_MAX장까지, 모두 이 블로그에 올린 사진이어야 한다 (하나라도 아니면 사진 줄이 아니라 글자)
+function photo_line(string $line): ?array
+{
+    $line = trim($line);
+    if (!preg_match('/^' . PHOTO_TOKEN . '(?: +' . PHOTO_TOKEN . '){0,' . (PHOTO_ROW_MAX - 1) . '}$/', $line)) {
+        return null;
+    }
+    preg_match_all('/' . PHOTO_TOKEN . '/', $line, $all, PREG_SET_ORDER);
+    $photos = [];
+    foreach ($all as $m) {
+        if (!preg_match(UPLOAD_PATH_PATTERN, $m[2])) {
+            return null;
+        }
+        $width = isset($m[3]) && $m[3] !== '' ? (int) $m[3] : null;
+        $photos[] = ['alt' => $m[1], 'src' => $m[2], 'width' => $width !== null && $width >= 1 && $width <= 100 ? $width : null];
+    }
+    return $photos;
+}
+
+// 사진 줄 → HTML. 한 장: 폭이 있으면 가운데에 그 폭(15~99%). 여러 장: 한 줄에 나란히, 폭은 그 줄 안의 몫 (없으면 똑같이)
+function photos_html(array $photos): string
+{
+    $image = fn($photo) => '<img src="' . h($photo['src']) . '" alt="' . h($photo['alt']) . '" loading="lazy">';
+    if (count($photos) === 1) {
+        $width = $photos[0]['width'];
+        $style = $width !== null && $width >= 15 && $width < 100 ? ' style="width:' . $width . '%"' : '';
+        return "<figure$style>" . $image($photos[0]) . "</figure>\n";
+    }
+    $even = in_array(null, array_column($photos, 'width'), true); // 하나라도 몫이 없으면 모두 똑같이
+    $html = '<div class="photo-row">';
+    foreach ($photos as $photo) {
+        $html .= '<figure style="flex:' . ($even ? 1 : $photo['width']) . ' 1 0%">' . $image($photo) . '</figure>';
+    }
+    return $html . "</div>\n";
 }

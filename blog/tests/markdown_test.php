@@ -22,6 +22,19 @@ check('번호 목록', render_body("1. 하나\n2. 둘") === "<ol><li>하나</li>
 check('구분선', render_body("위\n\n---\n\n아래") === "<p>위</p>\n<hr>\n<p>아래</p>\n");
 check('올린 사진', str_contains(render_body('![동방](/uploads/0123456789abcdef0123456789abcdef.jpg)'),
     '<figure><img src="/uploads/0123456789abcdef0123456789abcdef.jpg" alt="동방" loading="lazy"></figure>'));
+// ── 사진 폭 · 나란히 ──
+$a = '/uploads/' . str_repeat('a', 32) . '.png';
+$b = '/uploads/' . str_repeat('b', 32) . '.jpg';
+$c = '/uploads/' . str_repeat('c', 32) . '.webp';
+check('사진 폭', render_body("![x]($a){60%}") === "<figure style=\"width:60%\"><img src=\"$a\" alt=\"x\" loading=\"lazy\"></figure>\n");
+check('사진 폭 100%는 폭 없음', render_body("![x]($a){100%}") === "<figure><img src=\"$a\" alt=\"x\" loading=\"lazy\"></figure>\n");
+check('사진 폭이 너무 작거나 크면 무시', !str_contains(render_body("![x]($a){5%}") . render_body("![x]($a){150%}"), 'style'));
+check('사진 두 장 나란히', render_body("![]($a){40%} ![]($b){60%}") === "<div class=\"photo-row\"><figure style=\"flex:40 1 0%\"><img src=\"$a\" alt=\"\" loading=\"lazy\"></figure><figure style=\"flex:60 1 0%\"><img src=\"$b\" alt=\"\" loading=\"lazy\"></figure></div>\n");
+check('나란히: 몫이 없으면 똑같이', substr_count(render_body("![]($a) ![]($b){70%} ![]($c)"), 'flex:1 1 0%') === 3);
+check('나란히: 4장은 사진 줄이 아님', !str_contains(render_body("![]($a) ![]($b) ![]($c) ![]($a)"), '<img'));
+check('나란히: 올린 사진이 아닌 것이 섞이면 글자', !str_contains(render_body("![]($a) ![](https://x.com/a.jpg)"), '<img'));
+check('나란히 줄의 사진 경로', body_upload_paths("![]($a){40%} ![]($b){60%}\n\n![]($c){50%}") === [$a, $b, $c]);
+check('글자만: 나란히 줄을 뺌', plain_text("위\n\n![]($a){40%} ![]($b){60%}\n\n아래") === "위\n\n아래");
 check('줄 앞 \\ 는 글자', render_body("\\- 목록 아님") === "<p>- 목록 아님</p>\n");
 check('기존 더미 글 (기호 없는 글)은 그대로', render_body("정기 모임은 7시입니다. 2~3명이 짝을 이룹니다.") === "<p>정기 모임은 7시입니다. 2~3명이 짝을 이룹니다.</p>\n");
 
@@ -116,11 +129,14 @@ $evil = [
     '{<script>alert(1)</script>|x}',
     '{漢字|<img src=x onerror=alert(1)>}',
     '{a" onclick="alert(1)|b}',
+    '![x](/uploads/0123456789abcdef0123456789abcdef.jpg){60%" onerror="alert(1)}',
+    '![x](/uploads/0123456789abcdef0123456789abcdef.jpg){60%} <img src=x onerror=alert(1)>',
+    '![a" onerror="x](/uploads/0123456789abcdef0123456789abcdef.jpg){40%} ![](/uploads/0123456789abcdef0123456789abcdef.png){999%}',
 ];
 // 결과 HTML을 실제로 파싱해서, 허용한 태그·속성만 있는지, 주소가 안전한지 본다 (글자로 찾으면 alt 안의 글자까지 잡는다)
 const ALLOWED = ['p' => [], 'br' => [], 'h2' => [], 'h3' => [], 'blockquote' => [], 'ul' => [], 'ol' => [], 'li' => [], 'hr' => [],
     'div' => ['class'], 'details' => ['class'], 'summary' => [], 'table' => [], 'colgroup' => [], 'col' => ['style'], 'thead' => [], 'tbody' => [], 'tr' => [], 'th' => [], 'td' => [],
-    'figure' => ['class', 'data-demo'], 'pre' => ['class', 'data-lang'], 'code' => [], 'figcaption' => [], 'span' => ['class'], 'ruby' => [], 'rt' => [], 'rp' => [], 'img' => ['src', 'alt', 'loading'], 'strong' => [], 'em' => [], 'u' => [], 's' => [], 'a' => ['href', 'target', 'rel']];
+    'figure' => ['class', 'data-demo', 'style'], 'pre' => ['class', 'data-lang'], 'code' => [], 'figcaption' => [], 'span' => ['class'], 'ruby' => [], 'rt' => [], 'rp' => [], 'img' => ['src', 'alt', 'loading'], 'strong' => [], 'em' => [], 'u' => [], 's' => [], 'a' => ['href', 'target', 'rel']];
 function unsafe_parts(string $html): array
 {
     $doc = new DOMDocument();

@@ -87,6 +87,24 @@ code { font-size: 0.92em; padding: 1px 4px; background: var(--hover); }
 .prose a { text-decoration: underline; text-underline-offset: 3px; }
 .prose figure { position: relative; margin: 1.4em 0; text-align: center; }
 .prose figure img { max-width: 100%; height: auto; cursor: pointer; }
+/* 사진 크기 · 나란히 (editor.js의 '사진 크기 · 나란히') */
+.prose > figure:has(> img), .fold-body > figure:has(> img) { width: fit-content; max-width: 100%; margin-left: auto; margin-right: auto; } /* 손잡이가 사진 가장자리에 오게 */
+.prose figure[style*="width"] { margin-left: auto; margin-right: auto; }
+.prose figure[style*="width"] > img, .prose .photo-row img { width: 100%; }
+.prose .photo-row { display: flex; align-items: flex-start; gap: 10px; margin: 1.4em 0; }
+.prose .photo-row > figure { min-width: 0; margin: 0; }
+.photo-handle { position: absolute; top: 50%; width: 6px; height: 44px; margin-top: -22px; background: var(--paper); border: 1px solid var(--ink); border-radius: 3px; cursor: ew-resize; opacity: 0; transition: opacity 0.15s; touch-action: none; }
+.photo-handle.left { left: -3px; }
+.photo-handle.right { right: -3px; }
+.prose figure:hover > .photo-handle, .prose figure.resizing > .photo-handle { opacity: 1; }
+.photo-row > figure:first-child > .photo-handle.left, .photo-row > figure:last-child > .photo-handle.right { display: none; } /* 줄의 바깥쪽 끝은 크기를 바꾸지 않는다 */
+.photo-size { position: absolute; left: 50%; bottom: 8px; padding: 2px 8px; font-family: var(--sans); font-size: 11.5px; color: #fffff7; background: rgba(29, 29, 27, 0.8); transform: translateX(-50%); pointer-events: none; }
+.prose figure > img { cursor: grab; }
+.prose figure.dragging { opacity: 0.35; }
+body.photo-dragging, body.photo-dragging * { cursor: grabbing !important; user-select: none; }
+.photo-guide { position: fixed; z-index: 50; background: var(--ink); border-radius: 1px; pointer-events: none; }
+/* Backspace · Delete로 고른 칸: 한 번 더 누르면 지워진다 */
+.prose .picked { outline: 2px solid var(--ink); outline-offset: 4px; }
 .prose .math { font-family: ui-monospace, Menlo, monospace; font-size: 0.86em; color: var(--soft); } /* 편집기에서는 수식 원문(LaTeX)을 그대로 고친다 */
 .prose figure.demo { padding: 40px 16px; font-family: var(--sans); font-size: 13px; color: var(--soft); border: 1px dashed var(--muted); }
 .prose figure.demo figcaption::before { content: "움직이는 그림 · "; color: var(--muted); }

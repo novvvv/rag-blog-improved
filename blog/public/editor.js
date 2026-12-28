@@ -30,6 +30,8 @@ const DEMOS = JSON.parse(document.getElementById("demo-names").textContent); // 
 const CODE_LANGS = JSON.parse(document.getElementById("code-langs").textContent); // 코드 칸 언어: 키 → 이름 (src/markdown.php)
 const CODE_FOLD_LINES = 10; // 코드 칸을 접을 수 있는 줄 수. 글 화면(public/theme.js)과 같은 기준
 const FOLD_DEFAULT_TITLE = "더보기"; // 제목을 비운 접은글의 제목
+const PHOTO_ROW_MAX = 3; // 한 줄에 나란히 놓는 사진 수 (src/markdown.php와 같게)
+const PHOTO_MIN = 15;    // 한 장 사진의 가장 작은 폭 (본문 폭의 %)
 const MAX_TAGS = 10;
 const MAX_TAG_LENGTH = 20;
 
@@ -397,13 +399,14 @@ document.addEventListener("drop", (event) => {
 });
 
 async function uploadFiles(files) {
+  let previous = null; // 여러 장을 한 번에 올리면 고른 순서대로 앞 사진 뒤에 붙인다
   for (const file of files) {
     if (!file.type.startsWith("image/")) continue;
     const placeholder = document.createElement("figure");
     placeholder.className = "uploading";
     placeholder.contentEditable = "false";
     placeholder.textContent = `사진 올리는 중… ${file.name}`;
-    insertBlockAtCaret(placeholder);
+    if (previous?.isConnected && !photoRow(previous)) previous.after(placeholder); else insertBlockAtCaret(placeholder);
     try {
       const form = new FormData();
       form.append("file", file);
@@ -414,6 +417,7 @@ async function uploadFiles(files) {
       image.alt = "";
       figure.append(image);
       placeholder.replaceWith(figure);
+      previous = figure;
       prepareFigures(figure.parentElement);
       markDirty();
     } catch (error) {
@@ -425,6 +429,7 @@ async function uploadFiles(files) {
 
 // 사진 칸: 글자처럼 고쳐지지 않게 막고, × 버튼(지우기)과 클릭(사진 설명 쓰기)을 단다
 function prepareFigures(root) {
+  root.querySelectorAll(".photo-row").forEach((row) => { row.contentEditable = "false"; });
   root.querySelectorAll("figure").forEach((figure) => {
     if (figure.classList.contains("uploading") || figure.querySelector(":scope > .figure-remove")) return;
     figure.contentEditable = "false";
@@ -435,14 +440,348 @@ function prepareFigures(root) {
     const fold = figure.classList.contains("fold");
     remove.setAttribute("aria-label", fold ? "접은글 풀기 (안의 글은 남아요)" : figure.classList.contains("table") ? "표 지우기" : figure.classList.contains("code") ? "코드 칸 지우기" : "사진 지우기");
     if (fold) remove.title = "접은글 풀기 (안의 글은 남아요)";
-    remove.addEventListener("click", () => { if (fold) unwrapFold(figure); else figure.remove(); markDirty(); });
+    remove.addEventListener("click", () => {
+      if (fold) unwrapFold(figure);
+      else {
+        const row = photoRow(figure);
+        figure.remove();
+        if (row) { tidyRows(); if (row.isConnected) evenRow(row); }
+        ensureTrailingParagraph();
+      }
+      markDirty();
+    });
     figure.append(remove);
+    if (isPhoto(figure)) preparePhoto(figure);
     figure.querySelector(":scope > img")?.addEventListener("click", (event) => {
+      if (photoClickBlocked) return; // 끌어서 옮긴 뒤의 클릭
       const description = prompt("사진 설명 (화면 읽기 프로그램이 읽어 줍니다)", event.target.alt);
       if (description !== null) { event.target.alt = description.trim(); markDirty(); }
     });
   });
 }
+
+// ── 사진 크기 · 나란히 ─────────────────────────────────
+// 사진에 마우스를 올리면 양옆에 손잡이가 생긴다. 끌면 폭이 바뀐다:
+//   한 장 — 가운데를 기준으로 본문 폭의 PHOTO_MIN~100%.  나란히 놓은 사진 — 사이 손잡이로 옆 사진과 몫을 나눈다.
+//   손잡이를 두 번 누르면 원래대로 (한 장: 본문 폭, 나란히: 사진 비율대로 높이가 같게).
+// 사진을 끌어 다른 사진의 왼쪽·오른쪽에 놓으면 한 줄에 나란히 선다 (PHOTO_ROW_MAX장까지). 문단 위·아래에 놓으면 그 자리로 옮긴다.
+// 저장은 ![설명](주소){60%}, 나란히는 한 줄에 ![](a){40%} ![](b){60%} (src/markdown.php의 photo_line)
+let photoDrag = null;          // 끌고 있는 사진 { figure, x, y, started, drop, guide }
+let photoClickBlocked = false; // 끌기를 마친 직후의 클릭은 사진 설명 창을 열지 않는다
+
+function isPhoto(node) {
+  return node?.tagName === "FIGURE" && Boolean(node.querySelector(":scope > img")) && !node.classList.contains("uploading");
+}
+
+function photoRow(figure) {
+  return figure?.parentElement?.classList.contains("photo-row") ? figure.parentElement : null;
+}
+
+function photoToken(image, percent) {
+  return `![${image.alt.replace(/[\[\]\n]/g, " ").trim()}](${image.getAttribute("src")})${percent ? `{${percent}%}` : ""}`;
+}
+
+// 나란히 놓은 사진의 몫: 사진 비율(가로/세로)대로 나누면 높이가 같아 보인다. 아직 안 불린 사진은 1로
+function evenRow(row) {
+  const figures = [...row.children].filter(isPhoto);
+  const ratios = figures.map((figure) => {
+    const image = figure.querySelector("img");
+    return image.naturalWidth && image.naturalHeight ? image.naturalWidth / image.naturalHeight : 1;
+  });
+  const sum = ratios.reduce((a, b) => a + b, 0);
+  figures.forEach((figure, index) => {
+    figure.style.width = "";
+    figure.style.flex = `${Math.round((ratios[index] / sum) * 100)} 1 0%`;
+  });
+}
+
+// 사진이 1장만 남은 줄은 풀고, 빈 줄은 지운다
+function tidyRows() {
+  editor.querySelectorAll(".photo-row").forEach((row) => {
+    const figures = [...row.children].filter(isPhoto);
+    if (!figures.length) row.remove();
+    else if (figures.length === 1) {
+      figures[0].style.flex = "";
+      row.replaceWith(figures[0]);
+    }
+  });
+}
+
+function preparePhoto(figure) {
+  const image = figure.querySelector(":scope > img");
+  image.draggable = false; // 브라우저의 사진 끌기 대신 아래 photoDrag
+  image.addEventListener("pointerdown", (event) => {
+    if (event.button !== 0 || event.pointerType === "touch") return;
+    event.preventDefault();
+    unpickBlock();
+    photoDrag = { figure, x: event.clientX, y: event.clientY, started: false, drop: null, guide: null };
+  });
+  for (const side of ["left", "right"]) {
+    const handle = document.createElement("span");
+    handle.className = `photo-handle ${side}`;
+    handle.title = "끌어서 크기 조절 · 두 번 누르면 원래대로";
+    handle.addEventListener("pointerdown", (event) => resizePhoto(event, figure, side));
+    handle.addEventListener("dblclick", (event) => {
+      event.preventDefault();
+      const row = photoRow(figure);
+      if (row) evenRow(row); else figure.style.width = "";
+      markDirty();
+    });
+    figure.append(handle);
+  }
+  image.addEventListener("load", () => {
+    const row = photoRow(figure);
+    if (row && [...row.children].every((each) => !each.style.flexGrow)) evenRow(row);
+  });
+}
+
+function resizePhoto(event, figure, side) {
+  if (event.button !== 0) return;
+  event.preventDefault();
+  event.stopPropagation();
+  unpickBlock();
+  const handle = event.currentTarget;
+  const row = photoRow(figure);
+  const neighbor = row ? (side === "right" ? figure.nextElementSibling : figure.previousElementSibling) : null;
+  if (row && !isPhoto(neighbor)) return;
+  if (row && [...row.children].some((each) => isPhoto(each) && !each.style.flexGrow)) evenRow(row);
+  const [first, second] = side === "right" ? [figure, neighbor] : [neighbor, figure];
+  const total = row ? (parseFloat(first.style.flexGrow) || 1) + (parseFloat(second.style.flexGrow) || 1) : 0;
+  const badge = document.createElement("span");
+  badge.className = "photo-size";
+  figure.append(badge);
+  figure.classList.add("resizing");
+  handle.setPointerCapture(event.pointerId);
+  let moved = false;
+  const move = (e) => {
+    moved = true;
+    if (row) {
+      const a = first.getBoundingClientRect();
+      const b = second.getBoundingClientRect();
+      const fraction = Math.min(0.85, Math.max(0.15, (e.clientX - a.left) / (b.right - a.left)));
+      const share = Math.round(total * fraction * 10) / 10;
+      first.style.flex = `${share} 1 0%`;
+      second.style.flex = `${Math.round((total - share) * 10) / 10} 1 0%`;
+      badge.textContent = `${Math.round(fraction * 100)} : ${100 - Math.round(fraction * 100)}`;
+    } else {
+      const box = figure.parentElement;
+      const style = getComputedStyle(box);
+      const inner = box.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight);
+      const center = box.getBoundingClientRect().left + box.clientLeft + parseFloat(style.paddingLeft) + inner / 2;
+      const width = Math.round(Math.min(100, Math.max(PHOTO_MIN, (Math.abs(e.clientX - center) * 2 / inner) * 100)));
+      figure.style.width = width >= 100 ? "" : `${width}%`;
+      badge.textContent = `${width}%`;
+    }
+  };
+  const done = () => {
+    handle.removeEventListener("pointermove", move);
+    handle.removeEventListener("pointerup", done);
+    handle.removeEventListener("pointercancel", done);
+    badge.remove();
+    figure.classList.remove("resizing");
+    if (moved) markDirty();
+  };
+  handle.addEventListener("pointermove", move);
+  handle.addEventListener("pointerup", done);
+  handle.addEventListener("pointercancel", done);
+}
+
+// (x, y)에 놓으면 어디로 가는지: 사진 옆 { kind: "side" } 또는 블록 위·아래 { kind: "block" }. 놓을 곳이 없으면 null
+function photoDropAt(x, y) {
+  const dragged = photoDrag.figure;
+  const element = document.elementFromPoint(x, y);
+  if (!element || !editor.contains(element) || dragged.contains(element)) return null; // 제자리에 놓으면 그대로
+  const figure = element.closest("figure");
+  if (isPhoto(figure) && figure !== dragged) {
+    const row = photoRow(figure);
+    const count = row ? [...row.children].filter(isPhoto).length : 1;
+    if ((row && photoRow(dragged) === row) || count < PHOTO_ROW_MAX) {
+      const rect = figure.getBoundingClientRect();
+      return { kind: "side", target: figure, side: x < rect.left + rect.width / 2 ? "before" : "after" };
+    }
+  }
+  let block = topBlock(element);
+  if (!block) { // 블록 사이 빈 곳: 본문에서 가장 가까운 블록
+    const blocks = [...editor.children];
+    block = blocks.find((each) => each.getBoundingClientRect().bottom > y) ?? blocks.at(-1);
+  }
+  if (!block || block === dragged) return null;
+  const rect = block.getBoundingClientRect();
+  return { kind: "block", target: block, side: y < rect.top + rect.height / 2 ? "before" : "after" };
+}
+
+function showPhotoGuide(drop) {
+  let guide = photoDrag.guide;
+  if (!drop) { if (guide) guide.hidden = true; return; }
+  if (!guide) {
+    guide = photoDrag.guide = document.createElement("div");
+    guide.className = "photo-guide";
+    document.body.append(guide);
+  }
+  guide.hidden = false;
+  const rect = drop.target.getBoundingClientRect();
+  if (drop.kind === "side") {
+    Object.assign(guide.style, { left: `${(drop.side === "before" ? rect.left - 6 : rect.right + 4)}px`, top: `${rect.top}px`, width: "2px", height: `${rect.height}px` });
+  } else {
+    Object.assign(guide.style, { left: `${rect.left}px`, top: `${(drop.side === "before" ? rect.top - 8 : rect.bottom + 6)}px`, width: `${rect.width}px`, height: "2px" });
+  }
+}
+
+function dropPhoto({ figure, drop }) {
+  const oldRow = photoRow(figure);
+  if (drop.kind === "side") {
+    let row = photoRow(drop.target);
+    if (!row) {
+      row = document.createElement("div");
+      row.className = "photo-row";
+      row.contentEditable = "false";
+      drop.target.replaceWith(row);
+      row.append(drop.target);
+      drop.target.style.width = "";
+    }
+    drop.target[drop.side](figure);
+    figure.style.width = "";
+    evenRow(row);
+  } else {
+    drop.target[drop.side](figure);
+    figure.style.flex = "";
+  }
+  if (oldRow?.isConnected && oldRow !== photoRow(figure) && [...oldRow.children].filter(isPhoto).length > 1) evenRow(oldRow);
+  tidyRows();
+  ensureTrailingParagraph();
+  markDirty();
+}
+
+function endPhotoDrag(apply) {
+  const drag = photoDrag;
+  photoDrag = null;
+  if (!drag?.started) return;
+  drag.figure.classList.remove("dragging");
+  document.body.classList.remove("photo-dragging");
+  drag.guide?.remove();
+  if (apply && drag.drop) dropPhoto(drag);
+  photoClickBlocked = true;
+  setTimeout(() => { photoClickBlocked = false; }, 0);
+}
+
+document.addEventListener("pointermove", (event) => {
+  if (!photoDrag) return;
+  if (!photoDrag.started) {
+    if (Math.hypot(event.clientX - photoDrag.x, event.clientY - photoDrag.y) < 6) return;
+    photoDrag.started = true;
+    photoDrag.figure.classList.add("dragging");
+    document.body.classList.add("photo-dragging");
+    getSelection().removeAllRanges();
+  }
+  event.preventDefault();
+  photoDrag.drop = photoDropAt(event.clientX, event.clientY);
+  showPhotoGuide(photoDrag.drop);
+  if (event.clientY < 60) scrollBy(0, -14); // 화면 끝에 가면 굴린다
+  else if (event.clientY > innerHeight - 60) scrollBy(0, 14);
+});
+document.addEventListener("pointerup", () => endPhotoDrag(true));
+document.addEventListener("pointercancel", () => endPhotoDrag(false));
+document.addEventListener("keydown", (event) => { if (event.key === "Escape" && photoDrag) endPhotoDrag(false); });
+
+// ── 칸(사진 · 코드 · 표 · 접은글)을 Backspace 한 번에 지우지 않기 ──────────
+// 칸 바로 뒤 문단의 맨 앞에서 Backspace(바로 앞 문단의 맨 끝에서 Delete)를 누르면 칸을 지우지 않고 먼저 고른다 (테두리).
+// 그 문단이 비어 있었으면 빈 문단만 지운다 (맨 끝 빈 문단은 이어 쓸 자리라 남긴다). 고른 칸은 한 번 더 Backspace · Delete로 지우고, Enter면 그 아래에 새 문단,
+// 다른 키나 클릭이면 고르기만 푼다
+let pickedBlock = null;
+
+function isAtomic(node) {
+  return node?.tagName === "FIGURE" || Boolean(node?.classList?.contains("photo-row"));
+}
+
+function pickBlock(block) {
+  unpickBlock();
+  pickedBlock = block;
+  block.classList.add("picked");
+}
+
+function unpickBlock() {
+  pickedBlock?.classList.remove("picked");
+  pickedBlock = null;
+}
+
+function emptyParagraph() {
+  const paragraph = document.createElement("p");
+  paragraph.append(document.createElement("br"));
+  return paragraph;
+}
+
+// 고른 칸을 지우고, 커서는 그 자리의 아래 문단 맨 앞(없으면 위 문단 맨 끝, 둘 다 칸이면 새 빈 문단)에
+function removePicked() {
+  const block = pickedBlock;
+  unpickBlock();
+  const box = block.parentElement;
+  const next = block.nextElementSibling;
+  const prev = block.previousElementSibling;
+  block.remove();
+  if (next && !isAtomic(next)) caretInto(box, next, true);
+  else if (prev && !isAtomic(prev)) caretInto(box, prev, false);
+  else {
+    const paragraph = emptyParagraph();
+    if (next) next.before(paragraph); else box.append(paragraph);
+    caretInto(box, paragraph, true);
+  }
+  ensureTrailingParagraph();
+  markDirty();
+}
+
+editor.addEventListener("keydown", (event) => {
+  if (event.isComposing) return;
+  if (pickedBlock) {
+    if (!pickedBlock.isConnected) { unpickBlock(); return; }
+    if (["Shift", "Control", "Alt", "Meta", "CapsLock"].includes(event.key)) return;
+    if (event.key === "Backspace" || event.key === "Delete") {
+      event.preventDefault();
+      removePicked();
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      const paragraph = emptyParagraph();
+      pickedBlock.after(paragraph);
+      const box = pickedBlock.parentElement;
+      unpickBlock();
+      caretInto(box, paragraph, true);
+      markDirty();
+    } else {
+      const block = pickedBlock;
+      unpickBlock();
+      // 빈 문단을 지워 커서가 칸 사이에 있으면, 치는 글자가 들어갈 문단을 칸 아래에 만든다
+      const here = closestBlock();
+      if (event.key.length === 1 && !event.metaKey && !event.ctrlKey && (!here || here === editor || here.classList.contains("fold-body"))) {
+        const paragraph = emptyParagraph();
+        block.after(paragraph);
+        caretInto(block.parentElement, paragraph, true);
+      }
+    }
+    return;
+  }
+  if ((event.key !== "Backspace" && event.key !== "Delete") || event.altKey || event.metaKey || event.ctrlKey) return;
+  if (event.target !== editor && !event.target.classList?.contains("fold-body")) return; // 표 칸, 접은글 제목, 코드 칸 안은 그대로
+  const selection = getSelection();
+  if (!selection.rangeCount || !selection.isCollapsed) return;
+  const block = topBlock(closestBlock());
+  if (!block || isAtomic(block)) return;
+  const back = event.key === "Backspace";
+  const neighbor = back ? block.previousElementSibling : block.nextElementSibling;
+  if (!isAtomic(neighbor) || !caretAtEdge(block, !back)) return;
+  event.preventDefault();
+  if (!block.textContent.trim() && !block.querySelector("img") && block.nextElementSibling) {
+    const box = block.parentElement;
+    block.remove();
+    const range = document.createRange(); // 커서는 칸 바로 옆 (본문 사이)
+    if (back) range.setStartAfter(neighbor); else range.setStartBefore(neighbor);
+    range.collapse(true);
+    box.focus();
+    selection.removeAllRanges();
+    selection.addRange(range);
+    markDirty();
+  }
+  pickBlock(neighbor);
+});
+document.addEventListener("pointerdown", () => unpickBlock());
 
 // ── 코드 칸 ───────────────────────────────────────────
 // 본문 속 코드는 글자처럼 고쳐지는 칸(textarea)이다. 그 안에서는 Enter가 줄바꿈, Tab이 띄어쓰기 4칸이고, 꾸밈 기호가 붙지 않는다.
@@ -532,7 +871,7 @@ function leaveCode(figure, side) {
 function ensureTrailingParagraph() {
   for (const box of [editor, ...editor.querySelectorAll(".fold-body")]) {
     const last = box.lastElementChild;
-    if (!last || ["FIGURE", "HR"].includes(last.tagName)) {
+    if (!last || ["FIGURE", "HR"].includes(last.tagName) || last.classList.contains("photo-row")) {
       const paragraph = document.createElement("p");
       paragraph.append(document.createElement("br"));
       box.append(paragraph);
@@ -1110,10 +1449,19 @@ function blockOf(node, out) {
   } else if (tag === "FIGURE" && node.dataset.demo) {
     // 움직이는 그림 (src/markdown.php의 DEMOS). 편집기에서는 이름표 상자로 보이고, "::: 이름" 한 줄로 저장한다
     if (/^[a-z0-9-]+$/.test(node.dataset.demo)) out.push(`::: ${node.dataset.demo}`);
+  } else if (tag === "DIV" && node.classList.contains("photo-row")) {
+    // 나란히 놓은 사진: 한 줄에 ![](a){40%} ![](b){60%}. 몫은 합이 100이 되게
+    const figures = [...node.children].filter(isPhoto).filter((figure) => UPLOAD_SRC.test(figure.querySelector("img").getAttribute("src") || ""));
+    const shares = figures.map((figure) => parseFloat(figure.style.flexGrow) || 1);
+    const sum = shares.reduce((a, b) => a + b, 0);
+    const percents = shares.map((share) => Math.max(1, Math.round((share / sum) * 100)));
+    const tokens = figures.map((figure, index) => photoToken(figure.querySelector("img"), figures.length > 1 ? percents[index] : null));
+    if (tokens.length) out.push(tokens.join(" "));
   } else if (tag === "FIGURE" || tag === "IMG") {
     const image = tag === "IMG" ? node : node.querySelector("img");
     const src = image?.getAttribute("src") || "";
-    if (UPLOAD_SRC.test(src)) out.push(`![${image.alt.replace(/[\[\]\n]/g, " ").trim()}](${src})`);
+    const width = tag === "FIGURE" ? Math.round(parseFloat(node.style.width)) : NaN;
+    if (UPLOAD_SRC.test(src)) out.push(photoToken(image, width >= PHOTO_MIN && width < 100 ? width : null));
   } else if (tag === "BLOCKQUOTE") {
     const inner = [];
     node.childNodes.forEach((child) => blockOf(child, inner));

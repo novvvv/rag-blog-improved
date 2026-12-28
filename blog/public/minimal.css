@@ -224,6 +224,10 @@ article[lang="ja"] { font-family: var(--serif); }
 .prose hr { width: 40px; margin: 2em auto; border: 0; border-top: 1px solid var(--muted); }
 .prose figure { margin: 2em auto; text-align: center; }
 .prose figure img { max-width: 100%; height: auto; filter: saturate(0.85); }
+/* 폭을 정한 사진, 나란히 놓은 사진 (src/markdown.php의 photos_html): 사진이 칸을 꽉 채운다 */
+.prose figure[style] img { width: 100%; }
+.prose .photo-row { display: flex; align-items: flex-start; gap: 10px; margin: 2em 0; break-inside: avoid; }
+.prose .photo-row figure { min-width: 0; margin: 0; }
 /* 접은글 (src/markdown.php의 +++): 제목 한 줄과 작은 꺾쇠. 누르면 꺾쇠가 돌고 안의 글이 왼쪽 가는 선과 함께 스르륵 펼쳐진다 */
 .prose details.fold { margin: 1.6em 0; font-size: inherit; color: inherit; text-align: left; text-indent: 0; } /* 아래 details · summary 기본 모양(챗봇 출처용)을 쓰지 않는다 */
 .prose details.fold > summary { display: inline-flex; align-items: baseline; gap: 10px; padding: 2px 0; color: var(--soft); font-style: normal; cursor: pointer; list-style: none; transition: color 0.15s; }
