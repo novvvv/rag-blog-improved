@@ -63,6 +63,8 @@ erDiagram
     posts ||--o{ post_tags : "글 하나에 태그 여럿"
     tags  ||--o{ post_tags : "태그 하나에 글 여럿"
     posts |o--o{ uploads   : "글 하나에 사진 여럿 (사진이 먼저 생길 수 있음)"
+    posts ||--o{ comments  : "글 하나에 댓글 여럿"
+    posts ||--o{ post_likes : "글 하나에 좋아요 여럿"
 
     posts {
         INTEGER id PK
@@ -95,6 +97,20 @@ erDiagram
         INTEGER height
         TEXT created_at
     }
+    comments {
+        INTEGER id PK
+        INTEGER post_id FK "ON DELETE CASCADE"
+        TEXT name "NULL = 익명, 20자까지"
+        TEXT body "1000자까지"
+        TEXT ip "IP 해시 (도배 막기)"
+        TEXT created_at
+    }
+    post_likes {
+        INTEGER post_id PK, FK "ON DELETE CASCADE"
+        TEXT liker PK "브라우저 쿠키의 해시"
+        TEXT ip "IP 해시"
+        TEXT created_at
+    }
     category_descriptions {
         TEXT page PK "카테고리"
         TEXT lang PK "ko · ja"
@@ -123,8 +139,13 @@ erDiagram
 | `uploads` | `post_id` | FK NULL 허용 | 사진이 들어 있는 글. 없으면 NULL |
 | | `path` | TEXT UNIQUE | 공개 주소. 이름은 무작위라 추측할 수 없음 |
 | | `mime`, `bytes`, `width`, `height` | | 서버가 다시 그린 뒤의 실제 값 |
+| `comments` | `post_id` | FK ON DELETE CASCADE | 댓글이 달린 글. 글을 지우면 댓글도 지워짐 |
+| | `name`, `body` | TEXT (name은 NULL 허용) | 이름(비우면 익명, 20자까지)과 댓글(1000자까지). 화면에는 글자로만 나옴 |
+| | `ip` | TEXT NOT NULL | IP의 해시. 도배 막기(한 IP 10분 5개 · 하루 30개, 전체 하루 300개)에만 씀 |
+| `post_likes` | `post_id`, `liker` | 복합 PK | 좋아요. 한 브라우저(쿠키 해시)는 한 글에 한 번, 같은 IP는 한 글에 5번까지 |
+| `guestbook` | `name`, `body`, `ip` | | 방명록 메시지 (글과 상관없음). 댓글과 같은 방식 |
 
-인덱스: `posts(status, visibility, page, created_at)` (목록 조회), `post_tags(tag_id)` (태그별 글), `uploads(post_id)` (글의 사진).
+인덱스: `posts(status, visibility, page, created_at)` (목록 조회), `post_tags(tag_id)` (태그별 글), `uploads(post_id)` (글의 사진), `comments(post_id, created_at)` (글의 댓글), `comments(ip, created_at)` · `guestbook(ip, created_at)` (도배 막기).
 
 ### ERD를 이렇게 만들었습니다
 
@@ -145,7 +166,8 @@ erDiagram
 
 **일부러 만들지 않은 것**
 - **`users` 표:** 운영진은 비밀번호 하나로 로그인하는 한 명뿐입니다. 글쓴이가 여럿이 되면 `users` 표와 `posts.author_id`가 필요합니다.
-- **댓글, 좋아요, 글 버전 기록:** 이번 범위 밖입니다.
+- **글 버전 기록:** 이번 범위 밖입니다.
+- **댓글 단 사람 표:** 댓글·방명록은 로그인 없이 남기므로 사람을 가리키는 키가 없습니다. 이름은 적힌 글자 그대로 두고, IP는 도배 막기용 해시만 둡니다.
 
 ---
 
@@ -180,6 +202,9 @@ erDiagram
 | GET | `/` | | 메인 (소개 · Notice · Recent). `?category=study`, `?month=2026-09`, `?tag=해커톤` 은 그 글 목록 |
 | GET | `/posts` | | 전체 글 (달별 목록) |
 | GET | `/posts/:slug` | | 글 하나 (운영진은 비공개 글도). 주소는 제목: `/posts/cs-backend-3-presigned-url에-대해서-설명해-주세요`. 예전 번호 주소 `/posts/:id` 는 이리로 301 |
+| POST | `/posts/:id/like` | | 좋아요 누르기 · 취소 (`{"liked": true}` → `{"liked", "count"}`). 이 사이트 화면에서만 (Origin) |
+| POST | `/posts/:id/comments` | | 댓글 남기기 (폼: `body`, `name`, 숨은 칸 `website`). 성공하면 `303` 그 글 `?commented=1#c-번호`, 틀리면 같은 글 화면에 안내 (`400` · `403` · `429`). 전체 공개 글만 |
+| GET · POST | `/guestbook` | | 방명록 · 남기기 (폼: `body`, `name`) |
 | GET | `/about` | | 소개글 · 논문 · 수상 (미니멀 디자인만) |
 | GET | `/chat` · POST `/chat` | | 챗봇 화면 · 질문 (`{"question"}` → RAG 서버) |
 | GET · POST | `/filter` | | 보안 필터 상태 · 켜고 끄기 (시연용, `FILTER_SWITCH=1`일 때만) |
@@ -191,6 +216,8 @@ erDiagram
 | POST | `/posts/:id/delete` | ✓ | 글 삭제 폼 (`csrf`, `back`) |
 | POST | `/posts/:id/pin` | ✓ | 글 관리의 고정 / 고정 해제 (`csrf`, `pin=1\|0`, `back`). 전체 공개로 발행한 글만 |
 | POST | `/categories` | ✓ | 글 관리의 카테고리 설명 저장 (`csrf`, `desc[카테고리][ko\|ja]`). 빈칸은 지움. 카테고리 목록 화면의 제목 아래에 나온다 |
+| POST | `/comments/:id/delete` | ✓ | 글 관리의 댓글 지우기 (`csrf`) |
+| POST | `/guestbook/:id/delete` | ✓ | 글 관리의 방명록 메시지 지우기 (`csrf`) |
 | GET | `/manage` | ✓ | 글 관리 |
 | GET | **`/api/posts/:id`** | ✓ | 글 하나 (편집용) |
 | POST | **`/api/posts`** | ✓ | 새 글 (발행 또는 임시저장) |

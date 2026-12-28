@@ -64,6 +64,10 @@ if ($method === 'GET' && $path === '/') {
         json_response(['error' => $error->getMessage()], $error->status);
     }
 
+// POST /posts/:id/comments  댓글 남기기 (src/comments.php. 폼: body, name) → 303 그 글#c-번호. 틀리면 같은 글 화면에 안내와 적던 댓글 (400 · 403 · 429)
+} elseif ($method === 'POST' && preg_match('#^/posts/(\d+)/comments$#', $path, $match)) {
+    handle_comment_post((int) $match[1]);
+
 // GET /guestbook  방명록 (src/guestbook.php). ?page=2 … 이전 메시지
 // POST /guestbook  남기기 (폼: body, name) → 303 /guestbook?sent=1. 틀리면 같은 화면에 안내와 적던 글 (400 · 403 · 429)
 } elseif ($path === '/guestbook' && ($method === 'GET' || $method === 'POST')) {

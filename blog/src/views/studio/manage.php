@@ -71,6 +71,29 @@ $row = function (array $item): void { ?>
   </section>
   <p class="empty" <?= $posts ? 'hidden' : '' ?>><?= $posts ? '맞는 글이 없습니다.' : '아직 글이 없습니다.' ?></p>
 
+  <section class="m-cats m-guestbook" id="comments">
+    <h2>댓글</h2>
+    <p class="m-cats-note">댓글 <?= (int) $commentTotal ?>개. 최근 50개까지 보입니다. 지우면 되돌릴 수 없어요.</p>
+    <?php if ($comments): ?>
+      <ol class="m-gb-list">
+        <?php foreach ($comments as $comment): $commentUrl = post_url(['id' => $comment['post_id'], 'slug' => $comment['slug']]) ?>
+          <li class="m-gb-row">
+            <div>
+              <p class="m-gb-body"><?= nl2br(h($comment['body'])) ?></p>
+              <p class="m-meta"><?= $comment['name'] !== null ? h($comment['name']) : '익명' ?> · <?= h(substr($comment['created_at'], 0, 16)) ?> · <a href="<?= h($commentUrl) ?>#c-<?= (int) $comment['id'] ?>" target="_blank" rel="noopener"><?= h($comment['title']) ?></a></p>
+            </div>
+            <form method="post" action="/comments/<?= (int) $comment['id'] ?>/delete" onsubmit="return confirm('이 댓글을 지울까요? 되돌릴 수 없습니다.')">
+              <?= csrf_field() ?>
+              <button type="submit">삭제</button>
+            </form>
+          </li>
+        <?php endforeach ?>
+      </ol>
+    <?php else: ?>
+      <p class="m-cats-note">아직 남긴 댓글이 없어요.</p>
+    <?php endif ?>
+  </section>
+
   <section class="m-cats m-guestbook" id="guestbook">
     <h2>방명록</h2>
     <p class="m-cats-note">메시지 <?= (int) $guestbookTotal ?>개. 최근 50개까지 보입니다. 지우면 되돌릴 수 없어요. <a href="/guestbook" target="_blank" rel="noopener">방명록 열기</a></p>

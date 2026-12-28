@@ -17,6 +17,41 @@
   <?php require __DIR__ . '/../_post_tools.php' ?>
 </article>
 
+<?php if ($post['visibility'] === 'public'): /* 댓글: 먼저 남긴 것부터, 아래에 남기는 칸 (이름은 비워 두면 익명). 처리는 src/comments.php */
+  $comments = post_comments((int) $post['id']);
+  $commentError ??= null;
+  $commentOld ??= ['body' => '', 'name' => ''];
+?>
+  <section class="comments" id="comments" aria-label="<?= t('댓글') ?>">
+    <h2>Comments<?php if ($comments): ?> <span><?= count($comments) ?></span><?php endif ?></h2>
+    <?php if ($comments): ?>
+      <ol class="gb-list">
+        <?php foreach ($comments as $comment): ?>
+          <li id="c-<?= (int) $comment['id'] ?>">
+            <p class="gb-body"><?= nl2br(h($comment['body'])) ?></p>
+            <p class="gb-meta"><?= $comment['name'] !== null ? h($comment['name']) : t('익명') ?> · <?= format_date($comment['created_at']) ?></p>
+          </li>
+        <?php endforeach ?>
+      </ol>
+    <?php endif ?>
+    <form class="cm-form" method="post" action="/posts/<?= (int) $post['id'] ?>/comments#comments">
+      <div class="cm-box"><?php /* 가는 테두리 상자 하나: 위는 댓글(쓰는 만큼 늘어남), 아래 줄은 이름 · 남기기 */ ?>
+        <textarea name="body" rows="2" maxlength="<?= COMMENT_MAX_BODY ?>" required placeholder="<?= t('댓글을 남겨 주세요') ?>" aria-label="<?= t('댓글') ?>"><?= h($commentOld['body']) ?></textarea>
+        <div class="cm-row">
+          <input type="text" name="name" maxlength="<?= COMMENT_MAX_NAME ?>" value="<?= h($commentOld['name']) ?>" placeholder="<?= t('이름 (비워 두면 익명)') ?>" aria-label="<?= t('이름') ?>" autocomplete="nickname">
+          <span class="gb-trap" aria-hidden="true"><input type="text" name="website" tabindex="-1" autocomplete="off"></span><?php /* 사람에게는 안 보이는 칸: 봇만 채운다 */ ?>
+          <button type="submit"><?= t('남기기') ?></button>
+        </div>
+      </div>
+      <?php if ($commentError !== null): ?>
+        <p class="gb-note gb-error" role="alert"><?= h($commentError) ?></p>
+      <?php elseif (isset($_GET['commented'])): ?>
+        <p class="gb-note" role="status"><?= t('남겼어요. 고마워요!') ?></p>
+      <?php endif ?>
+    </form>
+  </section>
+<?php endif ?>
+
 <nav class="pager" aria-label="<?= t('이전 글, 다음 글') ?>">
   <?php if ($adjacent['older']): ?><a href="<?= h(post_url($adjacent['older'])) ?>"><em><?= t('이전 글') ?></em><?= h($adjacent['older']['title']) ?></a><?php else: ?><span></span><?php endif ?>
   <?php if ($adjacent['newer']): ?><a class="next" href="<?= h(post_url($adjacent['newer'])) ?>"><em><?= t('다음 글') ?></em><?= h($adjacent['newer']['title']) ?></a><?php endif ?>

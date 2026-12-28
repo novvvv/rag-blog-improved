@@ -11,6 +11,7 @@
 //   POST /posts/:id/pin  (글 관리의 고정 / 고정 해제)
 //   POST /categories     (글 관리의 카테고리 설명 저장)
 //   POST /guestbook/:id/delete (글 관리의 방명록 메시지 지우기)
+//   POST /comments/:id/delete (글 관리의 댓글 지우기)
 //   GET  /manage                          POST   /api/uploads       사진 올리기 (multipart, file)
 
 function handle_write_routes(string $method, string $path): bool
@@ -114,6 +115,23 @@ function handle_write_routes(string $method, string $path): bool
         return true;
     }
 
+    // 글 관리의 '댓글'에서 지우기 (src/comments.php)
+    if ($method === 'POST' && preg_match('#^/comments/(\d+)/delete$#', $path, $match)) {
+        if (!csrf_ok()) {
+            http_response_code(403);
+            echo '보안 토큰이 맞지 않습니다. 새로고침 후 다시 시도해 주세요.';
+            return true;
+        }
+        try {
+            delete_comment((int) $match[1]);
+            $_SESSION['flash'] = '댓글을 지웠습니다.';
+        } catch (HttpError $error) {
+            $_SESSION['flash'] = $error->getMessage();
+        }
+        redirect('/manage#comments');
+        return true;
+    }
+
     // 글 관리의 '카테고리 설명'. desc[카테고리][ko|ja] = 설명
     if ($method === 'POST' && $path === '/categories') {
         if (!csrf_ok()) {
@@ -135,7 +153,7 @@ function handle_write_routes(string $method, string $path): bool
         require_admin_page();
         $flash = $_SESSION['flash'] ?? null;
         unset($_SESSION['flash']);
-        render_studio('manage', ['posts' => managed_posts(), 'flash' => $flash, 'descriptions' => category_descriptions(), 'guestbook' => guestbook_entries(1, 50), 'guestbookTotal' => guestbook_count()], '글 관리');
+        render_studio('manage', ['posts' => managed_posts(), 'flash' => $flash, 'descriptions' => category_descriptions(), 'guestbook' => guestbook_entries(1, 50), 'guestbookTotal' => guestbook_count(), 'comments' => recent_comments(50), 'commentTotal' => comment_count()], '글 관리');
         return true;
     }
 

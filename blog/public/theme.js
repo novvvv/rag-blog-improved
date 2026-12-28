@@ -133,3 +133,15 @@ document.querySelectorAll("button.like[data-post]").forEach((button) => {
     }
   });
 });
+
+// 댓글 칸 (show.php의 .cm-box): 쓰는 만큼 늘어난다. CSS field-sizing을 모르는 브라우저(Safari · Firefox)용
+if (!CSS.supports("field-sizing", "content")) {
+  document.querySelectorAll(".cm-box textarea").forEach((textarea) => {
+    const grow = () => {
+      textarea.style.height = "auto";
+      textarea.style.height = `${textarea.scrollHeight}px`;
+    };
+    textarea.addEventListener("input", grow);
+    grow();
+  });
+}
