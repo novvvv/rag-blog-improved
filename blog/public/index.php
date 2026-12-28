@@ -64,6 +64,16 @@ if ($method === 'GET' && $path === '/') {
         json_response(['error' => $error->getMessage()], $error->status);
     }
 
+// GET /guestbook  방명록 (src/guestbook.php). ?page=2 … 이전 메시지
+// POST /guestbook  남기기 (폼: body, name) → 303 /guestbook?sent=1. 틀리면 같은 화면에 안내와 적던 글 (400 · 403 · 429)
+} elseif ($path === '/guestbook' && ($method === 'GET' || $method === 'POST')) {
+    if (is_file(__DIR__ . '/../src/views/' . design() . '/guestbook.php')) {
+        handle_guestbook($method);
+    } else {
+        http_response_code(404);
+        render('not_found', [], 'posts', t('찾을 수 없음') . ' · doildev');
+    }
+
 // GET /about  소개글·논문·수상 (미니멀 디자인에만 있는 화면. 다른 디자인은 메뉴에 없고 주소로 와도 404)
 } elseif ($method === 'GET' && $path === '/about') {
     if (is_file(__DIR__ . '/../src/views/' . design() . '/about.php')) {

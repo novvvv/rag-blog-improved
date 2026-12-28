@@ -112,7 +112,8 @@ article[lang="ja"] { font-family: var(--serif); }
 .intro { max-width: 300px; margin: 0 auto; color: var(--soft); text-align: center; }
 .intro a { text-decoration: underline; text-decoration-color: var(--rule); text-underline-offset: 3px; }
 .shortcut { margin: 18px 0 0; font-size: 12.5px; letter-spacing: 0.04em; text-align: center; } /* 메인 한 줄 소개 아래 AI Workflow 바로 가기 */
-.shortcut a { font-weight: 600; color: var(--soft); transition: color 0.2s; }
+.shortcut a { display: table; margin: 0 auto; font-weight: 600; color: var(--soft); transition: color 0.2s; } /* 한 줄에 하나씩, 가운데 */
+.shortcut a + a { margin-top: 6px; }
 .shortcut a:hover { color: var(--ink); text-decoration: none; }
 /* 카테고리 · 전체 글 · 달 · 태그 목록의 제목: 메인의 Notice · Recent 제목처럼 작게 */
 .list-head { margin-top: 56px; text-align: center; }
@@ -121,6 +122,26 @@ article[lang="ja"] { font-family: var(--serif); }
 .list-head .list-desc { max-width: 420px; margin: 10px auto 14px; font-size: 13px; line-height: 1.75; color: var(--soft); text-wrap: balance; }
 .list-head a:hover { color: var(--ink); }
 .list-empty { margin-top: 40px; font-size: 12px; color: var(--muted); text-align: center; }
+
+/* ── 방명록 (views/minimal/guestbook.php) ── 밑줄 하나뿐인 남기는 칸, 가는 선으로 나눈 메시지 목록 */
+.gb-form { margin-top: 40px; }
+.gb-form textarea { display: block; width: 100%; min-height: 5.4em; padding: 6px 0; font: inherit; font-size: 14px; line-height: 1.75; color: var(--ink); background: none; border: 0; border-bottom: 1px solid var(--rule); outline: none; resize: vertical; transition: border-color 0.2s; }
+.gb-form textarea:focus { border-bottom-color: var(--ink); }
+.gb-form ::placeholder { color: var(--muted); font-style: italic; }
+.gb-row { display: flex; align-items: center; gap: 14px; margin-top: 10px; }
+.gb-row input { flex: 1; min-width: 0; padding: 4px 0; font: inherit; font-size: 12.5px; color: var(--ink); background: none; border: 0; border-bottom: 1px solid transparent; outline: none; }
+.gb-row input:focus { border-bottom-color: var(--rule); }
+.gb-row button { font-size: 12.5px; font-weight: 600; color: var(--soft); transition: color 0.2s; }
+.gb-row button:hover { color: var(--ink); }
+.gb-trap { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+.gb-note { margin: 10px 0 0; font-size: 12px; color: var(--muted); }
+.gb-error { color: var(--alert); }
+.gb-list { margin: 44px 0 0; padding: 0; list-style: none; border-bottom: 1px solid var(--rule); }
+.gb-list li { padding: 18px 0; border-top: 1px solid var(--rule); }
+.gb-body { margin: 0; font-size: 14px; line-height: 1.8; word-break: keep-all; overflow-wrap: anywhere; }
+.gb-meta { margin: 6px 0 0; font-size: 11.5px; color: var(--muted); }
+.gb-pages { display: flex; justify-content: space-between; margin-top: 24px; font-size: 12px; color: var(--muted); }
+.gb-pages a:hover { color: var(--ink); }
 
 
 /* ── 카테고리 (src/views/minimal/_index.php) ─────────── */
@@ -145,6 +166,7 @@ article[lang="ja"] { font-family: var(--serif); }
 .tree a { display: inline-block; font-size: 12.5px; letter-spacing: 0.04em; color: var(--muted); transition: color 0.2s; } /* 위 메뉴와 같은 글씨. inline-block이라야 떠오르는 움직임이 먹는다 */
 .tree ol a { font-size: 11.5px; }
 .tree a span { font-size: 0.9em; color: var(--muted); }
+.gb-fill { fill: var(--ink); } /* 방명록 말풍선 (guestbook.php의 GUESTBOOK_ICON): 다크에서 흰색. 라이트 바탕에서는 흰색이 안 보여 검은색 */
 .cat-icon { display: inline-block; width: 1em; height: 1em; margin-right: 0.3em; vertical-align: -0.14em; } /* 카테고리 이름 앞 그림 (app.php의 CATEGORY_ICONS) */ /* 글 수: 지금 보는 카테고리여도 숫자는 회색 그대로 */
 .tree a:hover, .tree a[aria-current="page"] { color: var(--ink); text-decoration: none; }
 .index.open .tree a { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(0.04s + var(--i) * 0.025s); }

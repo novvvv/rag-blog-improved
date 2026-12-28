@@ -71,6 +71,29 @@ $row = function (array $item): void { ?>
   </section>
   <p class="empty" <?= $posts ? 'hidden' : '' ?>><?= $posts ? '맞는 글이 없습니다.' : '아직 글이 없습니다.' ?></p>
 
+  <section class="m-cats m-guestbook" id="guestbook">
+    <h2>방명록</h2>
+    <p class="m-cats-note">메시지 <?= (int) $guestbookTotal ?>개. 최근 50개까지 보입니다. 지우면 되돌릴 수 없어요. <a href="/guestbook" target="_blank" rel="noopener">방명록 열기</a></p>
+    <?php if ($guestbook): ?>
+      <ol class="m-gb-list">
+        <?php foreach ($guestbook as $entry): ?>
+          <li class="m-gb-row">
+            <div>
+              <p class="m-gb-body"><?= nl2br(h($entry['body'])) ?></p>
+              <p class="m-meta"><?= $entry['name'] !== null ? h($entry['name']) : '익명' ?> · <?= h(substr($entry['created_at'], 0, 16)) ?></p>
+            </div>
+            <form method="post" action="/guestbook/<?= (int) $entry['id'] ?>/delete" onsubmit="return confirm('이 메시지를 지울까요? 되돌릴 수 없습니다.')">
+              <?= csrf_field() ?>
+              <button type="submit">삭제</button>
+            </form>
+          </li>
+        <?php endforeach ?>
+      </ol>
+    <?php else: ?>
+      <p class="m-cats-note">아직 남긴 메시지가 없어요.</p>
+    <?php endif ?>
+  </section>
+
   <section class="m-cats" id="categories">
     <h2>카테고리 설명</h2>
     <p class="m-cats-note">카테고리 목록 화면의 제목 아래에 나옵니다. 비워 두면 나오지 않아요. 일본어판에는 日本語 칸이 나옵니다.</p>

@@ -77,6 +77,7 @@ function migrate(PDO $pdo): void
         PRIMARY KEY (page, lang)
     )");
     likes_table($pdo); // 글 좋아요 (likes.php)
+    guestbook_table($pdo); // 방명록 (guestbook.php)
     $pdo->exec('CREATE INDEX IF NOT EXISTS posts_listing ON posts (status, visibility, page, created_at)');
     $pdo->exec('CREATE INDEX IF NOT EXISTS post_tags_by_tag ON post_tags (tag_id)');
     $pdo->exec('CREATE INDEX IF NOT EXISTS uploads_by_post ON uploads (post_id)');
