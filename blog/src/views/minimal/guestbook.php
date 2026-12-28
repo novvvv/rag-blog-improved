@@ -1,6 +1,6 @@
 <?php /* 방명록: 작은 제목 · 설명 → 남기는 칸 (말 · 이름, 이름은 비워 두면 익명) → 메시지 목록 (최신부터). 처리는 src/guestbook.php */ ?>
 <header class="list-head">
-  <h1><?= GUESTBOOK_ICON ?>Guestbook</h1>
+  <h1>Guestbook</h1>
   <p class="list-desc"><?= t('이름 없이 자유롭게 남겨 주세요. 글에 대한 생각, 응원, 질문 무엇이든 좋아요.') ?></p>
   <p><?= sprintf(t('메시지 %d개'), $total) ?> · <a href="/"><?= t('처음으로') ?></a></p>
 </header>

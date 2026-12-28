@@ -24,7 +24,7 @@ $heading = isset($filter['all']) ? 'All Posts' : (isset($filter['tag']) ? '#' . 
   <p class="intro">
     <?= INTRO_HTML[lang()]['tagline'] ?>
   </p>
-  <p class="shortcut"><a href="/?category=ai"><?= category_label('ai') ?></a><a href="/guestbook"><?= GUESTBOOK_ICON ?>Guestbook</a></p><?php /* 한 줄 소개 아래 AI Workflow, 그 아래 방명록 바로 가기 */ ?>
+  <p class="shortcut"><a href="/?category=ai"><?= category_label('ai') ?></a></p><?php /* 한 줄 소개 아래 AI Workflow 바로 가기 (방명록은 위 메뉴에) */ ?>
 
   <div class="prose lead">
     <?php foreach (INTRO_HTML[lang()]['about'] as $paragraph): ?><p><?= $paragraph ?></p><?php endforeach /* 소개글은 src/i18n.php (About 화면과 같은 글) */ ?>

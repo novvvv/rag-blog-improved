@@ -90,6 +90,8 @@ a:hover { text-decoration: underline; text-decoration-thickness: 1px; text-under
 .menu .lang { padding-left: 18px; border-left: 1px solid var(--rule); } /* 언어 버튼: 다른 메뉴와 선으로 나눈다 */
 /* 라이트·다크 버튼: 가는 선 그림. 선 굵기는 크기와 상관없이 1px. 누르면 새 그림이 돌면서 나타난다 */
 .icon-btn { display: inline-flex; align-self: center; width: 15px; height: 15px; }
+.nav-icon { display: inline-flex; align-self: center; width: 15px; height: 15px; } /* GitHub 로고: 해·달 그림과 같은 크기, 색은 메뉴 글자색 */
+.nav-icon svg { width: 100%; height: 100%; fill: currentColor; }
 .icon-btn svg { width: 100%; height: 100%; fill: none; stroke: currentColor; stroke-width: 1; stroke-linecap: round; overflow: visible; }
 .icon-btn svg * { vector-effect: non-scaling-stroke; }
 :root[data-theme="dark"] .icon-btn .moon, :root:not([data-theme="dark"]) .icon-btn .sun { display: none; }
@@ -166,7 +168,6 @@ article[lang="ja"] { font-family: var(--serif); }
 .tree a { display: inline-block; font-size: 12.5px; letter-spacing: 0.04em; color: var(--muted); transition: color 0.2s; } /* 위 메뉴와 같은 글씨. inline-block이라야 떠오르는 움직임이 먹는다 */
 .tree ol a { font-size: 11.5px; }
 .tree a span { font-size: 0.9em; color: var(--muted); }
-.gb-fill { fill: var(--ink); } /* 방명록 말풍선 (guestbook.php의 GUESTBOOK_ICON): 다크에서 흰색. 라이트 바탕에서는 흰색이 안 보여 검은색 */
 .cat-icon { display: inline-block; width: 1em; height: 1em; margin-right: 0.3em; vertical-align: -0.14em; } /* 카테고리 이름 앞 그림 (app.php의 CATEGORY_ICONS) */ /* 글 수: 지금 보는 카테고리여도 숫자는 회색 그대로 */
 .tree a:hover, .tree a[aria-current="page"] { color: var(--ink); text-decoration: none; }
 .index.open .tree a { animation: rise 0.45s cubic-bezier(0.2, 0.7, 0.2, 1) both; animation-delay: calc(0.04s + var(--i) * 0.025s); }

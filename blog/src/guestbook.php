@@ -1,5 +1,5 @@
 <?php
-// 방명록. 로그인 없이 누구나 이름 없이(익명) 또는 이름을 적어 남긴다. 화면은 views/minimal/guestbook.php, 메인의 'Guestbook' 링크로 들어간다
+// 방명록. 로그인 없이 누구나 이름 없이(익명) 또는 이름을 적어 남긴다. 화면은 views/minimal/guestbook.php, 위 메뉴의 'Guestbook'으로 들어간다
 //
 // GET  /guestbook            목록 (최신부터 GUESTBOOK_PAGE개씩, ?page=2 …) + 남기는 칸
 // POST /guestbook            남기기 (폼: body, name). 성공하면 목록으로 돌아간다(303)
@@ -15,8 +15,6 @@ const GUESTBOOK_MAX_NAME = 20;
 const GUESTBOOK_PAGE = 20;
 const GUESTBOOK_LIMITS = [[10 * 60, 3], [24 * 60 * 60, 10]]; // [몇 초 동안, 한 IP가 몇 개까지]
 const GUESTBOOK_LIMIT_TOTAL = 200;                           // 모든 IP를 합쳐 하루에
-// 이름 앞 그림: 점 세 개가 뚫린 말풍선. 색은 minimal.css의 .gb-fill (다크에서 흰색, 라이트에서 검은색)
-const GUESTBOOK_ICON = '<svg class="cat-icon" viewBox="0 0 24 24" aria-hidden="true"><path class="gb-fill" fill-rule="evenodd" d="M12 3.5C17.2 3.5 21 6.6 21 10.6C21 14.6 17.2 17.6 12 17.6C11 17.6 10.1 17.5 9.2 17.3L5.2 20.4C4.8 20.7 4.3 20.3 4.5 19.9L5.6 16.3C3.9 15 3 12.9 3 10.6C3 6.6 6.8 3.5 12 3.5ZM9.35 10.6A1.15 1.15 0 1 1 7.05 10.6A1.15 1.15 0 1 1 9.35 10.6ZM13.15 10.6A1.15 1.15 0 1 1 10.85 10.6A1.15 1.15 0 1 1 13.15 10.6ZM16.95 10.6A1.15 1.15 0 1 1 14.65 10.6A1.15 1.15 0 1 1 16.95 10.6Z"/></svg>';
 
 function guestbook_table(PDO $pdo): void
 {
