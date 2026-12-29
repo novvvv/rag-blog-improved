@@ -317,6 +317,43 @@ function format_inline(string $text): string
     return preg_replace('/(?<![*\w])\*(?=\S)(.+?)(?<=\S)\*(?![*\w])/su', '<em>$1</em>', $text);
 }
 
+// 목차 (글 화면의 위 목차와 오른쪽 따라다니는 목차): render_body가 그린 HTML의 h2·h3에 id를 붙이고, 목차에 넣을 제목 목록을 돌려준다.
+// 본문의 글자는 모두 h()를 거쳐서, 결과 HTML의 "<h2>"·"<h3>"는 제목 줄(## · ###)이 그린 것뿐이다.
+// id는 제목 글자로 만든다 (글자·숫자 말고는 -). 같은 것이 또 나오면 -2, -3 …, 글 화면의 다른 id(comments, 댓글 c-숫자)와도 겹치지 않게 한다.
+// 접은글(<details>) 안의 제목은 id만 붙이고 목차에는 넣지 않는다 (접혀 있어서 눌러도 보이지 않는다)
+const TOC_RESERVED_IDS = ['comments' => true];
+
+function heading_toc(string $html): array
+{
+    $items = [];
+    $used = TOC_RESERVED_IDS;
+    $foldDepth = 0;
+    $html = preg_replace_callback('#<details class="fold">|</details>|<(h[23])>(.*?)</\1>#s', function (array $m) use (&$items, &$used, &$foldDepth) {
+        if ($m[0] === '</details>') {
+            $foldDepth--;
+            return $m[0];
+        }
+        if (!isset($m[1])) {
+            $foldDepth++;
+            return $m[0];
+        }
+        $inner = preg_replace('#<(rp|rt)>.*?</\1>#s', '', $m[2]); // 후리가나는 한자만
+        $text = trim(html_entity_decode(strip_tags($inner), ENT_QUOTES | ENT_HTML5, 'UTF-8'));
+        $base = trim(mb_substr(trim(preg_replace('/[^\p{L}\p{M}\p{N}]+/u', '-', mb_strtolower($text)), '-'), 0, 60), '-');
+        $base = $base === '' ? 'section' : $base;
+        $id = $base;
+        for ($n = 2; isset($used[$id]) || preg_match('/^c-\d+$/', $id); $n++) {
+            $id = "$base-$n";
+        }
+        $used[$id] = true;
+        if ($foldDepth === 0) {
+            $items[] = ['level' => (int) $m[1][1], 'id' => $id, 'text' => $text];
+        }
+        return "<{$m[1]} id=\"" . h($id) . "\">{$m[2]}</{$m[1]}>";
+    }, $html);
+    return ['html' => $html, 'items' => $items];
+}
+
 // 기호를 뺀 글자만: 목록 요약, 읽는 시간, 챗봇(RAG)에 보내는 문서에 쓴다. 문단 나눔(빈 줄)은 남긴다
 function plain_text(string $text): string
 {

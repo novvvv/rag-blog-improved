@@ -145,3 +145,52 @@ if (!CSS.supports("field-sizing", "content")) {
     grow();
   });
 }
+
+// 목차 (show.php의 nav.toc): 같은 목차를 오른쪽에 하나 더 두고 따라다니게 한다. 자리가 나는 넓은 화면에서만 보인다 (minimal.css).
+// 위 목차를 지나 내려가면 나타나고 본문이 끝나면 사라진다. 지금 읽는 소제목을 진하게 표시한다.
+// 목차를 누르면 그 소제목으로 부드럽게 내려가고, 뒤로 가기 기록은 늘리지 않는다
+const toc = document.querySelector("nav.toc");
+const tocProse = document.querySelector(".prose.single");
+if (toc && tocProse) {
+  const side = document.createElement("nav");
+  side.className = "toc-side";
+  side.setAttribute("aria-hidden", "true"); // 위 목차와 같은 내용이라 화면 읽기 프로그램과 Tab에는 위 목차만
+  side.append(toc.querySelector("ol").cloneNode(true));
+  side.querySelectorAll("a").forEach((link) => link.setAttribute("tabindex", "-1"));
+  document.body.append(side);
+
+  const target = (link) => document.getElementById(decodeURIComponent(link.hash.slice(1)));
+  const links = [...side.querySelectorAll("a")];
+  const headings = links.map(target);
+  const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+
+  let waiting = false;
+  const update = () => {
+    waiting = false;
+    side.classList.toggle("shown", toc.getBoundingClientRect().bottom < 0 && tocProse.getBoundingClientRect().bottom > innerHeight * 0.35);
+    let current = -1; // 화면 위쪽을 지난 마지막 소제목
+    headings.forEach((heading, i) => {
+      if (heading && heading.getBoundingClientRect().top <= 80) current = i;
+    });
+    links.forEach((link, i) => link.classList.toggle("on", i === current));
+  };
+  const schedule = () => {
+    if (!waiting) {
+      waiting = true;
+      requestAnimationFrame(update);
+    }
+  };
+  addEventListener("scroll", schedule, { passive: true });
+  addEventListener("resize", schedule);
+  update();
+
+  document.querySelectorAll("nav.toc a, nav.toc-side a").forEach((link) => {
+    link.addEventListener("click", (event) => {
+      const heading = target(link);
+      if (!heading) return;
+      event.preventDefault();
+      heading.scrollIntoView({ behavior: reduceMotion.matches ? "auto" : "smooth" });
+      history.replaceState(null, "", link.hash);
+    });
+  });
+}

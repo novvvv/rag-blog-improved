@@ -95,6 +95,23 @@ check "숫자 제목 글이 열림" 200 "$(status "$B/posts/post-2026")"
 api DELETE "/api/posts/$SAME" >/dev/null; api DELETE "/api/posts/$NUM" >/dev/null
 check "발행한 글을 임시저장으로 → 409" 409 "$(api PUT "/api/posts/$DRAFT" "$(echo "$BODY" | sed 's/"published"/"draft"/')")"
 
+echo "목차"
+check "소제목이 하나면 목차 없음" no "$(status "$B$URL" >/dev/null; contains 'class="toc"')"
+check "소제목에 id" yes "$(contains '<h2 id="소제목">소제목</h2>')"
+TOCBODY=$(python3 -c "import json; print(json.dumps({'title':'목차 시험','body':'## 첫째\n\n글\n\n### 작은 제목\n\n## 첫째\n\n+++ 접은글\n## 안쪽\n+++\n\n## <b>굵게</b>','category':'study','visibility':'public','status':'published'}))")
+check "소제목 여러 개인 글 → 201" 201 "$(api POST /api/posts "$TOCBODY")"
+TOC=$(json "d['id']")
+TOCURL=$(json "d['url']")
+status "$B$TOCURL" >/dev/null
+check "목차가 나옴" yes "$(contains '<nav class="toc" aria-label="목차">')"
+check "목차 링크" yes "$(contains '<li><a href="#첫째">첫째</a></li>')"
+check "### 는 들여 씀" yes "$(contains '<li class="sub"><a href="#작은-제목">작은 제목</a></li>')"
+check "같은 제목은 -2" yes "$(contains '<a href="#첫째-2">첫째</a>')"
+check "접은글 안 제목은 목차에 없음" no "$(contains 'href="#안쪽"')"
+check "목차 글자도 이스케이프" yes "$(contains '>&lt;b&gt;굵게&lt;/b&gt;</a>')"
+check "일본어판은 目次" yes "$(status -b lang=ja "$B$TOCURL" >/dev/null; contains 'aria-label="目次"')"
+api DELETE "/api/posts/$TOC" >/dev/null
+
 echo "검사"
 check "발행인데 제목 없음 → 400" 400 "$(api POST /api/posts '{"title":" ","body":"본문","status":"published"}')"
 check "어느 칸이 틀렸는지" title "$(json "d.get('field')")"

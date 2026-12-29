@@ -1,11 +1,24 @@
-<?php /* 글 하나: 가운데 제목과 작은 정보, 한 단으로 쭉 이어지는 본문 (장식 사진 없음, 본문에 넣은 사진만), 이전/다음 글 */ ?>
+<?php /* 글 하나: 가운데 제목과 작은 정보, 목차, 한 단으로 쭉 이어지는 본문 (장식 사진 없음, 본문에 넣은 사진만), 이전/다음 글 */
+$toc = heading_toc(render_body($post['body'])); // 본문의 소제목(## · ###)에 id를 붙이고 목차 목록을 만든다 (src/markdown.php)
+$tocItems = count($toc['items']) >= 2 ? $toc['items'] : []; // 소제목이 하나뿐이면 목차를 두지 않는다
+?>
 <article<?= $post['lang'] !== lang() ? ' lang="' . h($post['lang']) . '"' : '' /* 다른 언어판의 글을 주소로 바로 연 경우 */ ?>>
   <h1 class="title post-title"><?= h($post['title']) ?></h1>
   <p class="intro">
     <a href="/?category=<?= $post['page'] ?>"><?= category_label($post['page']) ?></a><br>
     <?= format_date($post['created_at']) ?> · doil
   </p>
-  <div class="prose single"><?= render_body($post['body']) ?></div>
+  <?php if ($tocItems): /* 목차: 본문 위에 작게. 넓은 화면에서는 public/theme.js가 같은 목차를 오른쪽에 따라다니게 하나 더 만든다 */ ?>
+    <nav class="toc" aria-label="<?= t('목차') ?>">
+      <h2>Contents</h2>
+      <ol>
+        <?php foreach ($tocItems as $item): ?>
+          <li<?= $item['level'] === 3 ? ' class="sub"' : '' ?>><a href="#<?= h($item['id']) ?>"><?= h($item['text']) ?></a></li>
+        <?php endforeach ?>
+      </ol>
+    </nav>
+  <?php endif ?>
+  <div class="prose single"><?= $toc['html'] ?></div>
   <?php if ($post['visibility'] === 'public'): $like = like_state((int) $post['id']) /* 좋아요: 하트 + 수. 누르는 것은 public/theme.js */ ?>
     <div class="like-row">
       <button type="button" class="like<?= $like['liked'] ? ' liked' : '' ?>" data-post="<?= (int) $post['id'] ?>" aria-pressed="<?= $like['liked'] ? 'true' : 'false' ?>" aria-label="<?= t('좋아요') ?>">

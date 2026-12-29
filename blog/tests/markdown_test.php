@@ -134,7 +134,7 @@ $evil = [
     '![a" onerror="x](/uploads/0123456789abcdef0123456789abcdef.jpg){40%} ![](/uploads/0123456789abcdef0123456789abcdef.png){999%}',
 ];
 // 결과 HTML을 실제로 파싱해서, 허용한 태그·속성만 있는지, 주소가 안전한지 본다 (글자로 찾으면 alt 안의 글자까지 잡는다)
-const ALLOWED = ['p' => [], 'br' => [], 'h2' => [], 'h3' => [], 'blockquote' => [], 'ul' => [], 'ol' => [], 'li' => [], 'hr' => [],
+const ALLOWED = ['p' => [], 'br' => [], 'h2' => ['id'], 'h3' => ['id'], 'blockquote' => [], 'ul' => [], 'ol' => [], 'li' => [], 'hr' => [],
     'div' => ['class'], 'details' => ['class'], 'summary' => [], 'table' => [], 'colgroup' => [], 'col' => ['style'], 'thead' => [], 'tbody' => [], 'tr' => [], 'th' => [], 'td' => [],
     'figure' => ['class', 'data-demo', 'style'], 'pre' => ['class', 'data-lang'], 'code' => [], 'figcaption' => [], 'span' => ['class'], 'ruby' => [], 'rt' => [], 'rp' => [], 'img' => ['src', 'alt', 'loading'], 'strong' => [], 'em' => [], 'u' => [], 's' => [], 'a' => ['href', 'target', 'rel']];
 function unsafe_parts(string $html): array
@@ -165,7 +165,22 @@ function unsafe_parts(string $html): array
 foreach ($evil as $input) {
     check('XSS 막힘: ' . $input, unsafe_parts(render_body($input)) === []);
 }
+foreach ($evil as $input) {
+    check('XSS 막힘 (목차 id): ' . $input, unsafe_parts(heading_toc(render_body("## $input\n\n$input"))['html']) === []);
+}
 check('시험 도구가 위험한 HTML을 실제로 잡는지', unsafe_parts('<img src=x onerror=alert(1)><script></script>') !== []);
+
+// ── 목차 (글 화면) ──
+$toc = heading_toc(render_body("## 개요\n\n글\n\n### Why **GA4**?\n\n## 개요\n\n## Comments\n\n## c-3\n\n## !!!"));
+check('목차: 제목에 id', str_contains($toc['html'], '<h2 id="개요">개요</h2>') && str_contains($toc['html'], '<h3 id="why-ga4">Why <strong>GA4</strong>?</h3>'));
+check('목차: 같은 제목은 -2', str_contains($toc['html'], '<h2 id="개요-2">'));
+check('목차: 글 화면의 id(comments, 댓글 c-숫자)와 안 겹침', str_contains($toc['html'], 'id="comments-2"') && str_contains($toc['html'], 'id="c-3-2"'));
+check('목차: 글자가 없으면 section', str_contains($toc['html'], '<h2 id="section">!!!</h2>'));
+check('목차: 목록은 꾸밈 없는 글자와 단계', array_map(fn ($i) => $i['level'] . ':' . $i['text'], $toc['items']) === ['2:개요', '3:Why GA4?', '2:개요', '2:Comments', '2:c-3', '2:!!!']);
+$toc = heading_toc(render_body("## 위\n\n+++ 접은글\n## 안쪽\n+++\n\n```\n## 코드 안\n```\n\n## {漢字|かんじ} 읽기"));
+check('목차: 접은글 안 제목은 id만', str_contains($toc['html'], '<h2 id="안쪽">') && !in_array('안쪽', array_column($toc['items'], 'text'), true));
+check('목차: 코드 안 ## 는 제목 아님', array_column($toc['items'], 'text') === ['위', '漢字 읽기']);
+check('목차: 글자는 다시 이스케이프할 원문', heading_toc(render_body('## <b>x</b>'))['items'][0]['text'] === '<b>x</b>');
 
 // ── 글자만 (요약·챗봇용) ──
 check('글자만: 기호와 사진 줄을 뺌', plain_text("## 제목\n\n**굵게** [링크](https://a.com)\n\n![x](/uploads/0123456789abcdef0123456789abcdef.png)\n\n- 하나\n\n5 \\* 3") === "제목\n\n굵게 링크\n\n하나\n\n5 * 3");
